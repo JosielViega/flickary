@@ -44,8 +44,8 @@ $home = new HomeController(
     $app['config'],
     $app['auth'],
     $app['csrf'],
-    $app['home_editorial'],
-    $app['home_personal'],
+    $app['home_editorial'] ?? null,
+    $app['home_personal'] ?? null,
 );
 $health = new HealthController();
 $login = new LoginController(
@@ -123,7 +123,7 @@ $mediaDetails = new MediaDetailsController(
     $app['user_schedule'],
     $app['media_preferences'],
     publicUrl: $app['public_url'],
-    companions: $app['media_companions'],
+    companions: $app['media_companions'] ?? null,
 );
 $userMedia = new UserMediaController(
     $app['view'],

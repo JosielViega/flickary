@@ -26,3 +26,62 @@ jobs:
 
       - name: Run checks and validate HostGator mirror
         run: composer deploy:hostgator
+
+  database-integration:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: flickary_ci_test
+          MYSQL_ROOT_PASSWORD: flickary_ci_root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping --host=127.0.0.1 --user=root --password=flickary_ci_root"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=24
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: flickary_ci_test
+      DB_USERNAME: root
+      DB_PASSWORD: flickary_ci_root
+      FLICKARY_TEST_DB_HOST: 127.0.0.1
+      FLICKARY_TEST_DB_PORT: 3306
+      FLICKARY_TEST_DB_DATABASE: flickary_ci_test
+      FLICKARY_TEST_DB_USERNAME: root
+      FLICKARY_TEST_DB_PASSWORD: flickary_ci_root
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql
+          coverage: none
+          tools: composer:v2
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Wait for the disposable database
+        timeout-minutes: 2
+        run: |
+          for attempt in {1..30}; do
+            php -r 'try { new PDO("mysql:host=" . getenv("DB_HOST") . ";port=" . getenv("DB_PORT"), getenv("DB_USERNAME"), getenv("DB_PASSWORD")); exit(0); } catch (Throwable) { exit(1); }' && exit 0
+            sleep 2
+          done
+          echo "Disposable database did not become available in time." >&2
+          exit 1
+
+      - name: Apply migrations twice
+        run: |
+          composer migrate
+          composer migrate
+
+      - name: Run the complete database-backed suite
+        run: php vendor/bin/phpunit --fail-on-warning --fail-on-skipped
