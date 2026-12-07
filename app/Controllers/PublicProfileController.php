@@ -14,9 +14,8 @@ use App\Core\PublicUrl;
 use App\Core\Session;
 use App\Core\View;
 use App\Integrations\Tmdb\TmdbCatalog;
-use App\Integrations\Tmdb\TmdbException;
-use App\Integrations\Tmdb\TmdbImageSizeSelector;
-use App\Integrations\Tmdb\TmdbImageUrlBuilder;
+use App\Media\TmdbSnapshotImageService;
+use App\Profiles\ProfilePresentationService;
 use App\Social\FollowStore;
 use App\Social\FollowRequestStore;
 use App\Social\FollowRelationshipState;
@@ -45,6 +44,7 @@ final class PublicProfileController
         private readonly PrivateProfileAccessPolicy $accessPolicy,
         private readonly ?DirectMessageReader $directMessages = null,
         private readonly ?UserSocialControlStore $socialControls = null,
+        private readonly ?ProfilePresentationService $presentation = null,
     ) {
     }
 
@@ -80,8 +80,11 @@ final class PublicProfileController
             ? FollowRelationshipState::Following
             : ($isPending ? FollowRelationshipState::Pending : FollowRelationshipState::None);
         $canViewContent = $this->accessPolicy->canView($profile, $viewerUserId, $isFollowing);
-        $favorites = $canViewContent ? $this->profiles->recentFavorites($profile->userId, 6) : [];
-        $posterUrls = $this->posterUrls($favorites);
+        $presentation = $canViewContent
+            ? ($this->presentation ?? new ProfilePresentationService($this->profiles, new TmdbSnapshotImageService($this->tmdb)))->forUser($profile->userId)
+            : null;
+        $favorites = $presentation?->favorites ?? [];
+        $posterUrls = $presentation?->posterUrls ?? [];
         $canMessage = $viewerUserId !== null && !$isOwner
             && $this->follows->areMutualFollowers($viewerUserId, $profile->userId);
         $hasConversation = $viewerUserId !== null && !$isOwner
@@ -98,7 +101,7 @@ final class PublicProfileController
             'canViewContent' => $canViewContent,
             'followersCount' => $this->follows->countFollowers($profile->userId),
             'followingCount' => $this->follows->countFollowing($profile->userId),
-            'statistics' => $canViewContent ? $this->profiles->statisticsForUser($profile->userId) : null,
+            'statistics' => $presentation?->statistics,
             'favorites' => $favorites,
             'posterUrls' => $posterUrls,
             'messages' => $this->session->consumeFlash(),
@@ -112,6 +115,7 @@ final class PublicProfileController
             'canMessage' => $canMessage,
             'hasConversation' => $hasConversation,
             'isMuted'=>$viewerUserId!==null&&!$isOwner&&$this->socialControls?->isMuted($viewerUserId,$profile->userId)===true,
+            'partialCacheable' => false,
         ]));
     }
 
@@ -146,6 +150,7 @@ final class PublicProfileController
             'profile' => $profile,
             'profiles' => $profiles,
             'connectionType' => $followers ? 'followers' : 'following',
+            'partialCacheable' => false,
         ]));
     }
 
@@ -156,28 +161,6 @@ final class PublicProfileController
             return null;
         }
         return $this->profiles->findByUsername($normalized);
-    }
-
-    private function posterUrls(array $favorites): array
-    {
-        if (!array_filter($favorites, static fn ($favorite): bool => $favorite->posterPath !== null)) {
-            return [];
-        }
-        try {
-            $configuration = $this->tmdb->configuration();
-        } catch (TmdbException) {
-            return [];
-        }
-        $size = (new TmdbImageSizeSelector())->poster($configuration->posterSizes);
-        if ($size === null) {
-            return [];
-        }
-        $builder = new TmdbImageUrlBuilder($configuration);
-        $urls = [];
-        foreach ($favorites as $favorite) {
-            $urls[$favorite->mediaType . ':' . $favorite->sourceId] = $builder->posterUrl($favorite->posterPath, $size);
-        }
-        return $urls;
     }
 
     private function page(mixed $value): int

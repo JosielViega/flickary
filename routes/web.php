@@ -103,6 +103,9 @@ $profile = new ProfileController(
     $app['profile_updater'],
     $app['user_follow_requests'],
     $app['admins'],
+    $app['profile_presentation'] ?? null,
+    $app['user_follows'],
+    $app['public_url'],
 );
 $search = new SearchController(
     $app['view'],
@@ -182,7 +185,7 @@ $publicProfile = new PublicProfileController(
     $app['view'], $app['auth'], $app['csrf'], $app['session'], $app['username_policy'],
     $app['public_profiles'], $app['user_follows'], $app['tmdb'], $app['public_url'],
     $app['user_follow_requests'], $app['private_profile_access_policy'], $app['direct_messages'],
-    $socialControlStore,
+    $socialControlStore, $app['profile_presentation'] ?? null,
 );
 $followRequestStore = $app['user_follow_requests'];
 $follow = new FollowController(

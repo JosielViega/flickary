@@ -64,7 +64,7 @@ final class SocialControllersTest extends TestCase
         self::assertSame(200,$response->status());
         self::assertStringContainsString('&lt;script&gt;alert(1)&lt;/script&gt;',$response->body());
         self::assertStringContainsString('&lt;img onerror=alert(1)&gt;',$response->body());
-        self::assertStringContainsString('Na coleção',$response->body());
+        self::assertStringContainsString('na coleção',$response->body());
         self::assertStringContainsString('Matrix &lt;script&gt;',$response->body());
         self::assertStringNotContainsString('<script>alert(1)</script>',$response->body());
         self::assertStringNotContainsString('scheduled_on',$response->body());
@@ -77,7 +77,10 @@ final class SocialControllersTest extends TestCase
         $response=$this->publicController()->show('social.user');
         self::assertSame(200,$response->status());
         self::assertStringContainsString('Seguindo',$response->body());
-        self::assertStringContainsString('Na coleção',$response->body());
+        self::assertStringContainsString('Mais ações',$response->body());
+        self::assertStringContainsString('Deixar de seguir',$response->body());
+        self::assertStringContainsString('Silenciar no Social',$response->body());
+        self::assertStringContainsString('na coleção',$response->body());
         self::assertSame(1,$this->profiles->statisticsCalls);
         self::assertSame(1,$this->profiles->favoriteCalls);
     }
@@ -87,8 +90,37 @@ final class SocialControllersTest extends TestCase
         $this->profiles->profile=$this->profile(true); $this->auth->login(22); $this->followRequests->pending=true;
         $response=$this->publicController()->show('social.user');
         self::assertStringContainsString('Solicitação enviada',$response->body());
+        self::assertStringContainsString('Cancelar solicitação',$response->body());
         self::assertStringContainsString('aguardando aprovação',$response->body());
-        self::assertStringNotContainsString('Na coleção',$response->body());
+        self::assertStringNotContainsString('na coleção',$response->body());
+        self::assertSame(0, $this->profiles->statisticsCalls);
+        self::assertSame(0, $this->profiles->favoriteCalls);
+    }
+
+    public function testPrivateProfileNeverExposesFavoriteSnapshotInMarkupOrMetadata(): void
+    {
+        $this->profiles->profile = $this->profile(true, 'Private User', 'Private bio');
+        $this->profiles->favorites = [new PublicFavorite('movie', 999, 'PRIVATE FAVORITE', null, null, '/private-poster.jpg', false, 10)];
+
+        $body = $this->publicController()->show('social.user')->body();
+
+        self::assertStringNotContainsString('PRIVATE FAVORITE', $body);
+        self::assertStringNotContainsString('private-poster', $body);
+        self::assertSame(0, $this->profiles->favoriteCalls);
+        self::assertSame(0, $this->profiles->statisticsCalls);
+    }
+
+    public function testAuthorizedFavoritePosterBuildsCinematicCover(): void
+    {
+        $this->profiles->profile = $this->profile(false);
+        $this->profiles->favorites = [new PublicFavorite('movie', 603, 'Matrix', null, '1999-03-31', '/matrix.jpg', false, 9)];
+
+        $body = $this->publicController(new OnlineProfileTmdbCatalog())->show('social.user')->body();
+
+        self::assertStringContainsString('profile-cover--posters', $body);
+        self::assertStringContainsString('https://image.example/w342/matrix.jpg', $body);
+        self::assertStringContainsString('Nota do perfil: 9/10', $body);
+        self::assertStringNotContainsString('Sua nota', $body);
     }
 
     public function testPrivateFollowCreatesOneRequestAndNoFollow(): void
@@ -107,8 +139,10 @@ final class SocialControllersTest extends TestCase
         $response=$this->publicController()->show('social.user');
         self::assertStringContainsString('Seu perfil está privado',$response->body());
         self::assertStringContainsString('href="/perfil"',$response->body());
-        self::assertStringContainsString('Na coleção',$response->body());
+        self::assertStringContainsString('na coleção',$response->body());
         self::assertStringNotContainsString('>Seguir<',$response->body());
+        self::assertStringNotContainsString('>Bloquear<',$response->body());
+        self::assertStringNotContainsString('>Reportar<',$response->body());
     }
 
     public function testPublicProfileHasCanonicalOpenGraphAndShareActions(): void
@@ -121,7 +155,7 @@ final class SocialControllersTest extends TestCase
         self::assertStringContainsString('<meta data-flickary-page-head property="og:description" content="Cinema &amp; séries">', $response->body());
         self::assertStringContainsString('<meta data-flickary-page-head property="og:image" content="https://app.example.test/base/assets/images/flickary-share.png">', $response->body());
         self::assertStringContainsString('data-share-url="https://app.example.test/base/u/social.user"', $response->body());
-        self::assertStringContainsString('<script src="/assets/js/share.js?v=34.0" defer></script>', $response->body());
+        self::assertStringContainsString('<script src="/assets/js/share.js?v=35.0" defer></script>', $response->body());
     }
 
     public function testProfileMessageActionReflectsMutualAndHistoricalConversation(): void
@@ -229,9 +263,9 @@ final class SocialControllersTest extends TestCase
         self::assertStringContainsString('Perfil público',$response->body());
     }
 
-    private function publicController(): PublicProfileController
+    private function publicController(?TmdbCatalog $catalog = null): PublicProfileController
     {
-        return new PublicProfileController($this->view(),$this->auth,$this->csrf,$this->session,new UsernamePolicy(),$this->profiles,$this->follows,new OfflineTmdbCatalog(),new PublicUrl('https://app.example.test/base/'),$this->followRequests,new PrivateProfileAccessPolicy(),$this->directMessages);
+        return new PublicProfileController($this->view(),$this->auth,$this->csrf,$this->session,new UsernamePolicy(),$this->profiles,$this->follows,$catalog ?? new OfflineTmdbCatalog(),new PublicUrl('https://app.example.test/base/'),$this->followRequests,new PrivateProfileAccessPolicy(),$this->directMessages);
     }
     private function followController(): FollowController
     {
@@ -292,6 +326,19 @@ final class OfflineTmdbCatalog implements TmdbCatalog
     public function configured():bool{return false;} public function configuration():TmdbImageConfiguration{throw new TmdbException('not_configured');}
     public function movieDetails(int $id):TmdbMediaDetails{throw new TmdbException('not_configured');} public function seriesDetails(int $id):TmdbMediaDetails{throw new TmdbException('not_configured');}
     public function seasonDetails(int $seriesId,int $seasonNumber):TmdbSeasonDetails{throw new TmdbException('not_configured');}
+    public function searchMovies(string $query,int $page=1):array{return ['page'=>1,'total_pages'=>0,'total_results'=>0,'results'=>[]];}
+    public function searchSeries(string $query,int $page=1):array{return ['page'=>1,'total_pages'=>0,'total_results'=>0,'results'=>[]];}
+    public function discoverAnimeMovies(int $page=1):array{return ['page'=>1,'total_pages'=>0,'total_results'=>0,'results'=>[]];}
+    public function discoverAnimeSeries(int $page=1):array{return ['page'=>1,'total_pages'=>0,'total_results'=>0,'results'=>[]];}
+}
+
+final class OnlineProfileTmdbCatalog implements TmdbCatalog
+{
+    public function configured():bool{return true;}
+    public function configuration():TmdbImageConfiguration{return new TmdbImageConfiguration('https://image.example/',['w342'],['w780']);}
+    public function movieDetails(int $id):TmdbMediaDetails{throw new TmdbException('unused');}
+    public function seriesDetails(int $id):TmdbMediaDetails{throw new TmdbException('unused');}
+    public function seasonDetails(int $seriesId,int $seasonNumber):TmdbSeasonDetails{throw new TmdbException('unused');}
     public function searchMovies(string $query,int $page=1):array{return ['page'=>1,'total_pages'=>0,'total_results'=>0,'results'=>[]];}
     public function searchSeries(string $query,int $page=1):array{return ['page'=>1,'total_pages'=>0,'total_results'=>0,'results'=>[]];}
     public function discoverAnimeMovies(int $page=1):array{return ['page'=>1,'total_pages'=>0,'total_results'=>0,'results'=>[]];}

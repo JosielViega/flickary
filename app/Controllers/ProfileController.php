@@ -14,7 +14,10 @@ use App\Core\Session;
 use App\Core\View;
 use App\Profiles\ProfileStore;
 use App\Profiles\ProfileUpdater;
+use App\Profiles\ProfilePresentationService;
+use App\Social\FollowStore;
 use App\Social\FollowRequestStore;
+use App\Core\PublicUrl;
 
 final class ProfileController
 {
@@ -29,6 +32,9 @@ final class ProfileController
         private readonly ProfileUpdater $profileUpdater,
         private readonly FollowRequestStore $followRequests,
         private readonly ?AdminAccess $admins = null,
+        private readonly ?ProfilePresentationService $presentation = null,
+        private readonly ?FollowStore $follows = null,
+        private readonly ?PublicUrl $publicUrl = null,
     ) {
     }
 
@@ -42,6 +48,7 @@ final class ProfileController
         [$userId, $profile] = $resolved;
 
         return $this->page(
+            $userId,
             $profile,
             providers: $this->providers->providersForUser($userId),
             messages: $this->session->consumeFlash(),
@@ -61,6 +68,7 @@ final class ProfileController
 
         if (!$this->csrf->verify($request->input('_token'))) {
             return $this->page(
+                $userId,
                 $profile,
                 errors: ['form' => 'Sua sessão de formulário expirou. Atualize a página e tente novamente.'],
                 providers: $this->providers->providersForUser($userId),
@@ -72,6 +80,7 @@ final class ProfileController
         [$form, $errors] = $this->validatedForm($request);
         if ($errors !== []) {
             return $this->page(
+                $userId,
                 $profile,
                 form: $form,
                 errors: $errors,
@@ -146,7 +155,7 @@ final class ProfileController
         $createdAtValue = $profile['created_at'] ?? null;
         if (is_string($createdAtValue) && $createdAtValue !== '') {
             try {
-                $createdAt = (new \DateTimeImmutable($createdAtValue))->format('d/m/Y');
+                $createdAt = (new \DateTimeImmutable($createdAtValue))->format('Y-m-d');
             } catch (\Throwable) {
                 // A data é metadado auxiliar; uma inconsistência não deve derrubar o perfil.
             }
@@ -177,6 +186,7 @@ final class ProfileController
     }
 
     private function page(
+        int $userId,
         array $profile,
         ?array $form = null,
         array $errors = [],
@@ -186,6 +196,10 @@ final class ProfileController
         bool $isAdmin = false,
         int $status = 200,
     ): Response {
+        $presentation = $this->presentation?->forUser($userId);
+        $publicPath = '/u/' . rawurlencode((string) $profile['username']);
+        $publicUrl = $this->publicUrl?->forPath($publicPath) ?? $publicPath;
+
         return Response::html($this->view->render('pages/profile', [
             'title' => 'Seu perfil · Flickary',
             'currentRoute' => 'profile',
@@ -204,6 +218,18 @@ final class ProfileController
             'facebookEnabled' => $this->facebookEnabled,
             'pendingRequestCount' => $pendingRequestCount,
             'isAdmin' => $isAdmin,
+            'followersCount' => $this->follows?->countFollowers($userId) ?? 0,
+            'followingCount' => $this->follows?->countFollowing($userId) ?? 0,
+            'statistics' => $presentation?->statistics,
+            'favorites' => $presentation?->favorites ?? [],
+            'posterUrls' => $presentation?->posterUrls ?? [],
+            'shareData' => [
+                'title' => (string) $profile['display_name'] . ' (@' . (string) $profile['username'] . ') · Flickary',
+                'text' => 'Conheça minha jornada no Flickary.',
+                'url' => $publicUrl,
+            ],
+            'hasShareActions' => true,
+            'partialCacheable' => false,
         ]), $status);
     }
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## Etapa 35 — Profile Experience
+
+- Perfis pessoal e público agora compartilham hero cinematográfico, avatar destacado e capa com fallback abstrato ou composição de favoritos autorizados.
+- Favoritos visuais e estatísticas compactas dão prioridade à jornada, enquanto edição, configurações, contas conectadas e ações sociais contextuais usam disclosures progressivos sem depender de JavaScript.
+- Perfis privados não consultam nem expõem favoritos sem autorização; fragments de perfil e conexões são revalidados no servidor, e imagens continuam resilientes quando o TMDB está offline.
+
 ## Etapa 34 — Polimento visual da jornada pessoal
 
 - Minha Lista ganhou biblioteca poster-first densa, filtros combináveis e estados locais mais claros.

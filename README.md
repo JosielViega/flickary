@@ -82,6 +82,8 @@ Links internos elegíveis e formulários GET marcados usam JavaScript puro para 
 
 Sem JavaScript, em redirects, respostas inesperadas ou falhas de rede, os mesmos links continuam servindo HTML completo. POSTs permanecem formulários tradicionais com CSRF e nunca são interceptados. Fragmentos elegíveis usam apenas um cache curto em memória (30 segundos, máximo de 20 entradas), descartado no reload e sem `localStorage`, service worker ou persistência de dados privados.
 
+Perfis e listas de conexões variam com autenticação, follow, bloqueio e flash; por isso seus fragments são marcados como não cacheáveis. A navegação parcial continua ativa, mas revisita o servidor para revalidar autorização e relacionamento.
+
 Toda resposta do front controller inclui `Server-Timing` para a duração da aplicação. O cache filesystem do TMDB, separado do cache de fragments, também cobre detalhes (6h fresh/48h stale) e temporadas (3h fresh/24h stale); pesquisa textual continua sem cache filesystem.
 
 ## Denúncias e moderação
@@ -187,7 +189,9 @@ O registro é local, fica fora do Git e não contém credenciais. Consulte [dese
 
 ## Perfis públicos e seguidores
 
-`GET /u/{username}` apresenta identidade pública, contadores sociais e, quando permitido, agregados locais e até seis favoritos. Perfis privados exibem somente identidade, bio, data de entrada e contadores; seguir alguém não concede acesso ao conteúdo privado. O proprietário pode conferir a prévia completa e editar a visibilidade em `/perfil`.
+`GET /perfil` e `GET /u/{username}` compartilham uma Profile Experience cinematográfica com capa personalizada ou composição de pôsteres dos favoritos já autorizados, avatar, identidade, contadores, estatísticas compactas e até seis favoritos. O editor pessoal fica recolhido até ser solicitado e abre automaticamente quando há erro de validação; controles de conta e segurança permanecem em uma área secundária.
+
+No perfil público, favoritos só são consultados e usados na capa quando `canViewContent` autoriza o visitante. Perfis privados sem acesso não recebem títulos, paths de imagem ou metadados derivados desses itens; capa personalizada e metadata pública mantêm a política anterior. O `TmdbSnapshotImageService` resolve pôsteres com uma única configuração por request e a identidade, as ações sociais e os fallbacks continuam funcionais quando o TMDB está indisponível.
 
 As páginas `/u/{username}/seguidores` e `/u/{username}/seguindo` usam paginação SQL. A descoberta local de pessoas fica em `/usuarios`, pesquisando username e nome de exibição sem consultar o TMDB. Perfis privados recebem solicitações que precisam ser aceitas; pending nunca equivale a follow ativo.
 

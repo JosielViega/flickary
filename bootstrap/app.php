@@ -140,6 +140,7 @@ $tmdb = new TmdbClient(
 $contentDiscovery = new ContentDiscoveryService($tmdb, $tmdb);
 $mediaCompanions = new MediaCompanionShelfService($tmdb, $tmdb);
 $snapshotImages = new TmdbSnapshotImageService($tmdb);
+$profilePresentation = new \App\Profiles\ProfilePresentationService($publicProfiles, $snapshotImages);
 $homeEditorial = new HomeEditorialService($tmdb, $snapshotImages);
 $homePersonal = new HomePersonalService($userMedia, $userSchedule, $watchHistory, $snapshotImages);
 $personalEmptyDiscovery = new PersonalEmptyDiscoveryService($tmdb, $snapshotImages);
@@ -176,6 +177,7 @@ return [
     'home_editorial' => $homeEditorial,
     'home_personal' => $homePersonal,
     'snapshot_images' => $snapshotImages,
+    'profile_presentation' => $profilePresentation,
     'personal_empty_discovery' => $personalEmptyDiscovery,
     'username_policy' => new UsernamePolicy(),
     'external_identities' => $externalIdentities,

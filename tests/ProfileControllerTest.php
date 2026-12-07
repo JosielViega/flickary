@@ -77,6 +77,8 @@ final class ProfileControllerTest extends TestCase
         self::assertStringNotContainsString('person@example.com', $response->body());
         self::assertStringNotContainsString('google-secret-subject', $response->body());
         self::assertStringNotContainsString('<script> especiais', $response->body());
+        self::assertStringContainsString('<details class="profile-editor" id="editar-perfil">', $response->body());
+        self::assertStringNotContainsString('<details class="profile-editor" id="editar-perfil" open>', $response->body());
     }
 
     public function testPostWithoutCsrfReturnsForbiddenWithoutUpdate(): void
@@ -106,6 +108,7 @@ final class ProfileControllerTest extends TestCase
         self::assertSame(422, $response->status());
         self::assertSame([], $store->updates);
         self::assertStringContainsString('Informe seu nome de exibição', $response->body());
+        self::assertStringContainsString('<details class="profile-editor" id="editar-perfil" open>', $response->body());
     }
 
     public function testOversizedBioIsRejected(): void
@@ -120,6 +123,8 @@ final class ProfileControllerTest extends TestCase
         self::assertSame(422, $response->status());
         self::assertSame([], $store->updates);
         self::assertStringContainsString('bio deve ter no máximo 500 caracteres', $response->body());
+        self::assertStringContainsString(str_repeat('a', 501), $response->body());
+        self::assertStringContainsString('<details class="profile-editor" id="editar-perfil" open>', $response->body());
     }
 
     public function testValidUpdatePersistsAllowedFieldsAndUsesPrg(): void
