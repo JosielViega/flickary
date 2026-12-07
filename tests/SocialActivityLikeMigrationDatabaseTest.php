@@ -37,7 +37,7 @@ final class SocialActivityLikeMigrationDatabaseTest extends TestCase
             self::assertSame('history_id,user_id', $primary);
             $userIndex = $pdo->query("SELECT GROUP_CONCAT(column_name ORDER BY seq_in_index) FROM information_schema.statistics WHERE table_schema='{$database}' AND table_name='social_activity_likes' AND index_name='idx_social_activity_likes_user'")->fetchColumn();
             self::assertSame('user_id,created_at', $userIndex);
-            $foreignKeys = $pdo->query("SELECT constraint_name,referenced_table_name,delete_rule FROM information_schema.referential_constraints WHERE constraint_schema='{$database}' AND table_name='social_activity_likes' ORDER BY constraint_name")->fetchAll(PDO::FETCH_ASSOC);
+            $foreignKeys = $pdo->query("SELECT CONSTRAINT_NAME AS constraint_name,REFERENCED_TABLE_NAME AS referenced_table_name,DELETE_RULE AS delete_rule FROM information_schema.referential_constraints WHERE constraint_schema='{$database}' AND table_name='social_activity_likes' ORDER BY constraint_name")->fetchAll(PDO::FETCH_ASSOC);
             self::assertSame([
                 ['constraint_name' => 'fk_social_activity_likes_history', 'referenced_table_name' => 'watch_history', 'delete_rule' => 'CASCADE'],
                 ['constraint_name' => 'fk_social_activity_likes_user', 'referenced_table_name' => 'users', 'delete_rule' => 'CASCADE'],

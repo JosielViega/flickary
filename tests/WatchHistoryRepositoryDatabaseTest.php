@@ -56,8 +56,19 @@ final class WatchHistoryRepositoryDatabaseTest extends TestCase
         self::assertContains('idx_watch_history_anime_chronology', $names);
         $create = (string) $pdo->query('SHOW CREATE TABLE watch_history')->fetchColumn(1);
         self::assertStringContainsString('FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE', $create);
-        self::assertStringContainsString('`duration_minutes` smallint(5) unsigned default null', strtolower($create));
-        self::assertStringContainsString('`is_anime` tinyint(1) default null', strtolower($create));
+        $columns = $pdo->query("SELECT COLUMN_NAME AS column_name,DATA_TYPE AS data_type,COLUMN_TYPE AS column_type,IS_NULLABLE AS is_nullable,COLUMN_DEFAULT AS column_default FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='watch_history' AND column_name IN ('duration_minutes','is_anime')")->fetchAll(\PDO::FETCH_ASSOC);
+        $columns = array_column($columns, null, 'column_name');
+        self::assertArrayHasKey('duration_minutes', $columns);
+        self::assertSame('smallint', $columns['duration_minutes']['data_type']);
+        self::assertStringContainsString('unsigned', strtolower($columns['duration_minutes']['column_type']));
+        self::assertSame('YES', $columns['duration_minutes']['is_nullable']);
+        self::assertArrayHasKey('column_default', $columns['duration_minutes']);
+        self::assertContains($columns['duration_minutes']['column_default'], [null, 'NULL']);
+        self::assertArrayHasKey('is_anime', $columns);
+        self::assertSame('tinyint', $columns['is_anime']['data_type']);
+        self::assertSame('YES', $columns['is_anime']['is_nullable']);
+        self::assertArrayHasKey('column_default', $columns['is_anime']);
+        self::assertContains($columns['is_anime']['column_default'], [null, 'NULL']);
 
         $first = $this->users->create('history.schema.one', null);
         $second = $this->users->create('history.schema.two', null);

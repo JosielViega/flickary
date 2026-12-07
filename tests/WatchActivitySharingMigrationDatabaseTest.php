@@ -39,10 +39,11 @@ final class WatchActivitySharingMigrationDatabaseTest extends TestCase
             $profile = $pdo->query('SELECT share_watch_activity,share_watch_activity_since FROM user_profiles WHERE user_id=1')->fetch(PDO::FETCH_ASSOC);
             self::assertSame(0, (int) $profile['share_watch_activity']);
             self::assertNull($profile['share_watch_activity_since']);
-            $columns = $pdo->query("SELECT column_name,column_default,is_nullable FROM information_schema.columns WHERE table_schema='{$database}' AND table_name='user_profiles' AND column_name IN ('share_watch_activity','share_watch_activity_since') ORDER BY ordinal_position")->fetchAll(PDO::FETCH_ASSOC);
+            $columns = $pdo->query("SELECT COLUMN_NAME AS column_name,COLUMN_DEFAULT AS column_default,IS_NULLABLE AS is_nullable FROM information_schema.columns WHERE table_schema='{$database}' AND table_name='user_profiles' AND column_name IN ('share_watch_activity','share_watch_activity_since') ORDER BY ordinal_position")->fetchAll(PDO::FETCH_ASSOC);
             self::assertSame(['share_watch_activity', 'share_watch_activity_since'], array_column($columns, 'column_name'));
             self::assertSame('0', (string) $columns[0]['column_default']);
             self::assertSame('NO', $columns[0]['is_nullable']);
+            self::assertArrayHasKey('column_default', $columns[1]);
             self::assertContains($columns[1]['column_default'], [null, 'NULL']);
             self::assertSame('YES', $columns[1]['is_nullable']);
             $index = $pdo->query("SELECT GROUP_CONCAT(column_name ORDER BY seq_in_index) FROM information_schema.statistics WHERE table_schema='{$database}' AND table_name='watch_history' AND index_name='idx_watch_history_social_feed'")->fetchColumn();

@@ -21,16 +21,16 @@ final class DirectMessageMigrationDatabaseTest extends TestCase
             foreach (['2026_09_16_000001_create_account_foundation.sql', '2026_11_12_000009_create_user_follows.sql', '2026_11_17_000015_create_direct_messages.sql'] as $migration) {
                 $pdo->exec((string) file_get_contents($root . '/database/migrations/' . $migration));
             }
-            $conversationColumns = $pdo->query("SELECT column_name FROM information_schema.columns WHERE table_schema='{$database}' AND table_name='direct_conversations' ORDER BY ordinal_position")->fetchAll(PDO::FETCH_COLUMN);
+            $conversationColumns = $pdo->query("SELECT COLUMN_NAME AS column_name FROM information_schema.columns WHERE table_schema='{$database}' AND table_name='direct_conversations' ORDER BY ordinal_position")->fetchAll(PDO::FETCH_COLUMN);
             self::assertSame(['id','user_low_id','user_high_id','created_at','last_message_at'], $conversationColumns);
-            $messageColumns = $pdo->query("SELECT column_name,column_type,is_nullable FROM information_schema.columns WHERE table_schema='{$database}' AND table_name='direct_messages' ORDER BY ordinal_position")->fetchAll(PDO::FETCH_ASSOC);
+            $messageColumns = $pdo->query("SELECT COLUMN_NAME AS column_name,COLUMN_TYPE AS column_type,IS_NULLABLE AS is_nullable FROM information_schema.columns WHERE table_schema='{$database}' AND table_name='direct_messages' ORDER BY ordinal_position")->fetchAll(PDO::FETCH_ASSOC);
             self::assertSame(['id','conversation_id','sender_user_id','body','read_at','created_at'], array_column($messageColumns, 'column_name'));
             self::assertSame('varchar(2000)', $messageColumns[3]['column_type']); self::assertSame('YES', $messageColumns[4]['is_nullable']);
-            $pair = $pdo->query("SELECT GROUP_CONCAT(column_name ORDER BY seq_in_index) FROM information_schema.statistics WHERE table_schema='{$database}' AND table_name='direct_conversations' AND index_name='uq_direct_conversations_pair'")->fetchColumn();
+            $pair = $pdo->query("SELECT GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) FROM information_schema.statistics WHERE table_schema='{$database}' AND table_name='direct_conversations' AND index_name='uq_direct_conversations_pair'")->fetchColumn();
             self::assertSame('user_low_id,user_high_id', $pair);
-            $unread = $pdo->query("SELECT GROUP_CONCAT(column_name ORDER BY seq_in_index) FROM information_schema.statistics WHERE table_schema='{$database}' AND table_name='direct_messages' AND index_name='idx_direct_messages_unread'")->fetchColumn();
+            $unread = $pdo->query("SELECT GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) FROM information_schema.statistics WHERE table_schema='{$database}' AND table_name='direct_messages' AND index_name='idx_direct_messages_unread'")->fetchColumn();
             self::assertSame('conversation_id,sender_user_id,read_at,id', $unread);
-            $fks = $pdo->query("SELECT table_name,COUNT(*) AS amount FROM information_schema.referential_constraints WHERE constraint_schema='{$database}' AND table_name IN ('direct_conversations','direct_messages') AND delete_rule='CASCADE' GROUP BY table_name ORDER BY table_name")->fetchAll(PDO::FETCH_KEY_PAIR);
+            $fks = $pdo->query("SELECT TABLE_NAME AS table_name,COUNT(*) AS amount FROM information_schema.referential_constraints WHERE constraint_schema='{$database}' AND table_name IN ('direct_conversations','direct_messages') AND delete_rule='CASCADE' GROUP BY table_name ORDER BY table_name")->fetchAll(PDO::FETCH_KEY_PAIR);
             self::assertSame(['direct_conversations' => 2, 'direct_messages' => 2], array_map('intval', $fks));
             $pdo->exec("INSERT INTO users(username) VALUES ('message.one'),('message.two')");
             $pdo->exec('INSERT INTO direct_conversations(user_low_id,user_high_id) VALUES (1,2)');

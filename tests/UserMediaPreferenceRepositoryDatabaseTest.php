@@ -20,7 +20,11 @@ final class UserMediaPreferenceRepositoryDatabaseTest extends TestCase
     {
         $pdo=$this->db->connection();$names=array_unique(array_column($pdo->query('SHOW INDEX FROM user_media_preferences')->fetchAll(),'Key_name'));
         foreach(['uq_user_media_preferences_identity','idx_preferences_favorite_type','idx_preferences_favorite_anime','idx_preferences_rating_type']as$name)self::assertContains($name,$names);
-        $create=strtolower((string)$pdo->query('SHOW CREATE TABLE user_media_preferences')->fetchColumn(1));self::assertStringContainsString('on delete cascade',$create);self::assertMatchesRegularExpression('/`rating` tinyint(?:\(\d+\))? unsigned default null/',$create);self::assertStringContainsString('`is_favorite` tinyint(1) not null default 0',$create);
+        $create=strtolower((string)$pdo->query('SHOW CREATE TABLE user_media_preferences')->fetchColumn(1));self::assertStringContainsString('on delete cascade',$create);
+        $columns=$pdo->query("SELECT COLUMN_NAME AS column_name,DATA_TYPE AS data_type,COLUMN_TYPE AS column_type,IS_NULLABLE AS is_nullable,COLUMN_DEFAULT AS column_default FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='user_media_preferences' AND column_name IN ('rating','is_favorite')")->fetchAll(\PDO::FETCH_ASSOC);
+        $columns=array_column($columns,null,'column_name');self::assertArrayHasKey('rating',$columns);self::assertArrayHasKey('is_favorite',$columns);
+        self::assertSame('tinyint',$columns['rating']['data_type']);self::assertStringContainsString('unsigned',strtolower($columns['rating']['column_type']));self::assertSame('YES',$columns['rating']['is_nullable']);self::assertArrayHasKey('column_default',$columns['rating']);self::assertContains($columns['rating']['column_default'],[null,'NULL']);
+        self::assertSame('tinyint',$columns['is_favorite']['data_type']);self::assertSame('NO',$columns['is_favorite']['is_nullable']);self::assertSame('0',(string)$columns['is_favorite']['column_default']);
         $user=$this->users->create('pref.cascade',null);self::assertTrue($this->preferences->create($user,$this->draft(603,'movie',true,null,false)));$pdo->prepare('DELETE FROM users WHERE id=?')->execute([$user]);self::assertSame(0,$this->preferences->countFavorites($user));
     }
 

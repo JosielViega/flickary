@@ -30,7 +30,7 @@ final class SocialActivityCommentMigrationDatabaseTest extends TestCase
             foreach (['2026_09_16_000001_create_account_foundation.sql', '2026_09_18_000004_create_watch_history.sql', '2026_11_16_000012_create_social_activity_likes.sql', '2026_11_16_000013_create_social_activity_comments.sql'] as $migration) {
                 $pdo->exec((string) file_get_contents($root . '/database/migrations/' . $migration));
             }
-            $columns = $pdo->query("SELECT column_name,column_type,is_nullable FROM information_schema.columns WHERE table_schema='{$database}' AND table_name='social_activity_comments' ORDER BY ordinal_position")->fetchAll(PDO::FETCH_ASSOC);
+            $columns = $pdo->query("SELECT COLUMN_NAME AS column_name,COLUMN_TYPE AS column_type,IS_NULLABLE AS is_nullable FROM information_schema.columns WHERE table_schema='{$database}' AND table_name='social_activity_comments' ORDER BY ordinal_position")->fetchAll(PDO::FETCH_ASSOC);
             self::assertSame(['id','history_id','user_id','body','created_at'], array_column($columns, 'column_name'));
             self::assertSame('varchar(500)', strtolower((string) $columns[3]['column_type']));
             self::assertSame('NO', $columns[3]['is_nullable']);
@@ -38,7 +38,7 @@ final class SocialActivityCommentMigrationDatabaseTest extends TestCase
                 $actual = $pdo->query("SELECT GROUP_CONCAT(column_name ORDER BY seq_in_index) FROM information_schema.statistics WHERE table_schema='{$database}' AND table_name='social_activity_comments' AND index_name='{$name}'")->fetchColumn();
                 self::assertSame($expected, $actual);
             }
-            $foreignKeys = $pdo->query("SELECT constraint_name,referenced_table_name,delete_rule FROM information_schema.referential_constraints WHERE constraint_schema='{$database}' AND table_name='social_activity_comments' ORDER BY constraint_name")->fetchAll(PDO::FETCH_ASSOC);
+            $foreignKeys = $pdo->query("SELECT CONSTRAINT_NAME AS constraint_name,REFERENCED_TABLE_NAME AS referenced_table_name,DELETE_RULE AS delete_rule FROM information_schema.referential_constraints WHERE constraint_schema='{$database}' AND table_name='social_activity_comments' ORDER BY constraint_name")->fetchAll(PDO::FETCH_ASSOC);
             self::assertSame([
                 ['constraint_name'=>'fk_social_activity_comments_history','referenced_table_name'=>'watch_history','delete_rule'=>'CASCADE'],
                 ['constraint_name'=>'fk_social_activity_comments_user','referenced_table_name'=>'users','delete_rule'=>'CASCADE'],

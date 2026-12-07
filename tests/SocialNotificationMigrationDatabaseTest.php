@@ -26,13 +26,13 @@ final class SocialNotificationMigrationDatabaseTest extends TestCase
             $pdo->exec("INSERT INTO social_activity_comments(history_id,user_id,body) VALUES (1,3,'Old comment')");
             $pdo->exec((string)file_get_contents($root.'/database/migrations/2026_11_16_000014_create_social_notifications.sql'));
 
-            $columns=$pdo->query("SELECT column_name,is_nullable FROM information_schema.columns WHERE table_schema='{$database}' AND table_name='social_notifications' ORDER BY ordinal_position")->fetchAll(PDO::FETCH_ASSOC);
+            $columns=$pdo->query("SELECT COLUMN_NAME AS column_name,IS_NULLABLE AS is_nullable FROM information_schema.columns WHERE table_schema='{$database}' AND table_name='social_notifications' ORDER BY ordinal_position")->fetchAll(PDO::FETCH_ASSOC);
             self::assertSame(['id','recipient_user_id','actor_user_id','type','history_id','comment_id','read_at','created_at'],array_column($columns,'column_name'));
             self::assertSame('YES',$columns[6]['is_nullable']);
             self::assertSame([['type'=>'follow_request','recipient_user_id'=>2,'actor_user_id'=>1,'history_id'=>null,'comment_id'=>null]],$pdo->query('SELECT type,recipient_user_id,actor_user_id,history_id,comment_id FROM social_notifications')->fetchAll(PDO::FETCH_ASSOC));
             $index=$pdo->query("SELECT GROUP_CONCAT(column_name ORDER BY seq_in_index) FROM information_schema.statistics WHERE table_schema='{$database}' AND table_name='social_notifications' AND index_name='idx_social_notifications_recipient'")->fetchColumn();
             self::assertSame('recipient_user_id,read_at,created_at,id',$index);
-            $fks=$pdo->query("SELECT referenced_table_name,delete_rule FROM information_schema.referential_constraints WHERE constraint_schema='{$database}' AND table_name='social_notifications' ORDER BY constraint_name")->fetchAll(PDO::FETCH_ASSOC);
+            $fks=$pdo->query("SELECT REFERENCED_TABLE_NAME AS referenced_table_name,DELETE_RULE AS delete_rule FROM information_schema.referential_constraints WHERE constraint_schema='{$database}' AND table_name='social_notifications' ORDER BY constraint_name")->fetchAll(PDO::FETCH_ASSOC);
             self::assertSame([['referenced_table_name'=>'users','delete_rule'=>'CASCADE'],['referenced_table_name'=>'social_activity_comments','delete_rule'=>'CASCADE'],['referenced_table_name'=>'watch_history','delete_rule'=>'CASCADE'],['referenced_table_name'=>'users','delete_rule'=>'CASCADE']],$fks);
             $pdo->exec("INSERT INTO social_notifications(recipient_user_id,actor_user_id,type,history_id,comment_id) VALUES (1,3,'activity_comment',1,1)");
             $pdo->exec('DELETE FROM social_activity_comments WHERE id=1');
