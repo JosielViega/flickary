@@ -322,6 +322,10 @@ A migration cria notificações apenas para solicitações ainda pendentes. Foll
 
 A Home combina um destaque real e prateleiras de tendências e lançamentos do TMDB com a jornada visual Passado · Presente · Futuro. Para contas autenticadas, itens em andamento, agenda e histórico usam snapshots locais e aparecem antes das seções editoriais secundárias. Visitantes recebem conteúdo editorial sem consultas pessoais; quando o TMDB fica indisponível, a página preserva um fallback compacto e navegável.
 
+## Jornada pessoal
+
+Minha Lista, Agenda e Histórico representam Presente, Futuro e Passado com navegação compacta e responsiva. Filtros e paginação continuam server-side por GET; reagendamento, correção de data e remoção permanecem em POST com CSRF e redirect 303. Pôsteres usam os snapshots locais existentes e uma única configuração de imagens TMDB por request. Somente estados globais vazios consultam a prateleira de tendências, com fallback seguro quando o catálogo está indisponível.
+
 ## Identidade visual
 
 A pasta `Designer/` contém a referência oficial da identidade visual do Flickary, incluindo o conceito **Cinematic Dark — Deep Blue**.

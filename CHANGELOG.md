@@ -1,5 +1,11 @@
 # Changelog
 
+## Etapa 34 — Polimento visual da jornada pessoal
+
+- Minha Lista ganhou biblioteca poster-first densa, filtros combináveis e estados locais mais claros.
+- Agenda e Histórico agora contam Futuro e Passado em timelines compactas, com datas editoriais e ações contextuais sob demanda.
+- Estados globais vazios recebem uma única prateleira resiliente de tendências; filtros vazios permanecem locais e sem chamadas editoriais extras.
+
 ## Etapa 33 — Polimento visual da Home
 
 - A Home agora abre com destaque cinematográfico real, jornada visual e prateleiras de tendências e lançamentos do TMDB.

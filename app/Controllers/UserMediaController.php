@@ -13,15 +13,16 @@ use App\Core\View;
 use App\Integrations\Tmdb\TmdbCatalog;
 use App\Integrations\Tmdb\TmdbAnimeClassifier;
 use App\Integrations\Tmdb\TmdbException;
-use App\Integrations\Tmdb\TmdbImageSizeSelector;
-use App\Integrations\Tmdb\TmdbImageUrlBuilder;
 use App\Integrations\Tmdb\TmdbMediaId;
+use App\Media\TmdbSnapshotImageService;
 use App\Media\UserMediaStatus;
 use App\Media\UserMediaStore;
+use App\Personal\PersonalEmptyDiscoveryService;
 
 final class UserMediaController
 {
     private readonly TmdbAnimeClassifier $animeClassifier;
+    private readonly TmdbSnapshotImageService $images;
 
     public function __construct(
         private readonly View $view,
@@ -31,8 +32,11 @@ final class UserMediaController
         private readonly UserMediaStore $media,
         private readonly TmdbCatalog $tmdb,
         ?TmdbAnimeClassifier $animeClassifier = null,
+        ?TmdbSnapshotImageService $images = null,
+        private readonly ?PersonalEmptyDiscoveryService $emptyDiscovery = null,
     ) {
         $this->animeClassifier = $animeClassifier ?? new TmdbAnimeClassifier();
+        $this->images = $images ?? new TmdbSnapshotImageService($tmdb);
     }
 
     public function index(Request $request): Response
@@ -59,7 +63,8 @@ final class UserMediaController
             $pageData = $this->media->paginateForUser($userId, $status, $type, $page, 24, $animeOnly);
         }
 
-        $posterUrls = $this->posterUrls($pageData->items);
+        $posterUrls = $this->images->posters($pageData->items);
+        $hasAnyItems = $this->media->countForUser($userId) > 0;
 
         return Response::html($this->view->render('pages/library', [
             'title' => 'Minha Lista — Flickary',
@@ -68,12 +73,13 @@ final class UserMediaController
             'csrf' => $this->csrf,
             'searchQuery' => '',
             'pageData' => $pageData,
-            'hasAnyItems' => $this->media->countForUser($userId) > 0,
+            'hasAnyItems' => $hasAnyItems,
             'statusFilter' => $status,
             'typeFilter' => in_array($typeValue, ['filmes', 'series', 'anime'], true) ? $typeValue : null,
             'statusOptions' => UserMediaStatus::options(),
             'posterUrls' => $posterUrls,
             'messages' => $this->session->consumeFlash(),
+            'emptyDiscovery' => $hasAnyItems ? null : $this->emptyDiscovery?->page(),
         ]));
     }
 
@@ -137,32 +143,6 @@ final class UserMediaController
         $this->media->delete($userId, 'tmdb', $type, $id);
         $this->session->flash('success', 'Removido da sua lista.');
         return Response::redirect($this->detailsPath($type, $id), 303);
-    }
-
-    /** @param list<\App\Media\UserMediaItem> $items @return array<int,string> */
-    private function posterUrls(array $items): array
-    {
-        if (!array_filter($items, static fn ($item): bool => $item->posterPath !== null)) {
-            return [];
-        }
-        try {
-            $configuration = $this->tmdb->configuration();
-        } catch (TmdbException) {
-            return [];
-        }
-        $size = (new TmdbImageSizeSelector())->poster($configuration->posterSizes);
-        if ($size === null) {
-            return [];
-        }
-        $builder = new TmdbImageUrlBuilder($configuration);
-        $urls = [];
-        foreach ($items as $item) {
-            $url = $builder->posterUrl($item->posterPath, $size);
-            if ($url !== null) {
-                $urls[$item->id] = $url;
-            }
-        }
-        return $urls;
     }
 
     private function detailsPath(string $type, int $id): string

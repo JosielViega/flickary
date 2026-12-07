@@ -8,8 +8,8 @@ use App\History\WatchHistoryEntry;
 use App\History\WatchHistoryEvent;
 use App\History\WatchHistoryPage;
 use App\History\WatchHistoryStore;
-use App\Home\HomeImageService;
 use App\Home\HomePersonalService;
+use App\Media\TmdbSnapshotImageService;
 use App\Integrations\Tmdb\TmdbCatalog;
 use App\Integrations\Tmdb\TmdbImageConfiguration;
 use App\Integrations\Tmdb\TmdbMediaDetails;
@@ -33,7 +33,7 @@ final class HomePersonalServiceTest extends TestCase
         $history = new HomeHistoryStoreFake();
         $catalog = new HomePersonalCatalogFake();
 
-        $page = (new HomePersonalService($media, $schedule, $history, new HomeImageService($catalog)))->page(42);
+        $page = (new HomePersonalService($media, $schedule, $history, new TmdbSnapshotImageService($catalog)))->page(42);
 
         self::assertSame([], $page->watching);
         self::assertSame([], $page->agenda);

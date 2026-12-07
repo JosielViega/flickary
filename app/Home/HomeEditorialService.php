@@ -7,6 +7,7 @@ namespace App\Home;
 use App\Integrations\Tmdb\TmdbDiscoveryCatalog;
 use App\Integrations\Tmdb\TmdbException;
 use App\Integrations\Tmdb\TmdbMedia;
+use App\Media\TmdbSnapshotImageService;
 
 final class HomeEditorialService
 {
@@ -14,7 +15,7 @@ final class HomeEditorialService
 
     public function __construct(
         private readonly TmdbDiscoveryCatalog $discovery,
-        private readonly HomeImageService $images,
+        private readonly TmdbSnapshotImageService $images,
     ) {
     }
 

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests;
 
 use App\Home\HomeEditorialService;
-use App\Home\HomeImageService;
+use App\Media\TmdbSnapshotImageService;
 use App\Integrations\Tmdb\TmdbCatalog;
 use App\Integrations\Tmdb\TmdbDiscoveryCatalog;
 use App\Integrations\Tmdb\TmdbException;
@@ -28,7 +28,7 @@ final class HomeEditorialServiceTest extends TestCase
         ];
         $catalog->launches = [$catalog->media(4), $catalog->media(5)];
 
-        $page = (new HomeEditorialService($catalog, new HomeImageService($catalog)))->page();
+        $page = (new HomeEditorialService($catalog, new TmdbSnapshotImageService($catalog)))->page();
 
         self::assertSame(2, $page->hero?->sourceId);
         self::assertSame([1], array_map(static fn (TmdbMedia $media): int => $media->sourceId, $page->trending));
@@ -44,7 +44,7 @@ final class HomeEditorialServiceTest extends TestCase
         $catalog = new HomeCatalogFake();
         $catalog->fail = true;
 
-        $page = (new HomeEditorialService($catalog, new HomeImageService($catalog)))->page();
+        $page = (new HomeEditorialService($catalog, new TmdbSnapshotImageService($catalog)))->page();
 
         self::assertNull($page->hero);
         self::assertSame([], $page->trending);

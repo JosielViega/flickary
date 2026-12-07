@@ -132,6 +132,9 @@ $userMedia = new UserMediaController(
     $app['session'],
     $app['user_media'],
     $app['tmdb'],
+    null,
+    $app['snapshot_images'] ?? null,
+    $app['personal_empty_discovery'] ?? null,
 );
 $mediaPreferences = new UserMediaPreferenceController(
     $app['view'],
@@ -158,9 +161,13 @@ $history = new WatchHistoryController(
     $app['session'],
     $app['watch_history'],
     $app['tmdb'],
+    null,
+    $app['snapshot_images'] ?? null,
+    $app['personal_empty_discovery'] ?? null,
 );
 $schedule = new UserScheduleController(
     $app['view'], $app['auth'], $app['csrf'], $app['session'], $app['user_schedule'], $app['tmdb'],
+    null, $app['snapshot_images'] ?? null, $app['personal_empty_discovery'] ?? null,
 );
 $statistics = new StatisticsController(
     $app['view'], $app['auth'], $app['csrf'], $app['personal_statistics'],

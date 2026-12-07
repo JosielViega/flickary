@@ -7,6 +7,7 @@ namespace App\Home;
 use App\History\WatchHistoryStore;
 use App\Media\UserMediaStatus;
 use App\Media\UserMediaStore;
+use App\Media\TmdbSnapshotImageService;
 use App\Schedule\ScheduleStore;
 
 final class HomePersonalService
@@ -15,7 +16,7 @@ final class HomePersonalService
         private readonly UserMediaStore $media,
         private readonly ScheduleStore $schedule,
         private readonly WatchHistoryStore $history,
-        private readonly HomeImageService $images,
+        private readonly TmdbSnapshotImageService $images,
     ) {
     }
 

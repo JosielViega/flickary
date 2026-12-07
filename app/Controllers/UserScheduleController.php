@@ -15,12 +15,11 @@ use App\Integrations\Tmdb\TmdbAnimeClassifier;
 use App\Integrations\Tmdb\TmdbEpisode;
 use App\Integrations\Tmdb\TmdbEpisodeNumber;
 use App\Integrations\Tmdb\TmdbException;
-use App\Integrations\Tmdb\TmdbImageSizeSelector;
-use App\Integrations\Tmdb\TmdbImageUrlBuilder;
 use App\Integrations\Tmdb\TmdbMediaId;
 use App\Integrations\Tmdb\TmdbSeasonNumber;
+use App\Media\TmdbSnapshotImageService;
+use App\Personal\PersonalEmptyDiscoveryService;
 use App\Schedule\ScheduleDate;
-use App\Schedule\ScheduleEntry;
 use App\Schedule\ScheduleId;
 use App\Schedule\ScheduleItem;
 use App\Schedule\ScheduleStore;
@@ -28,6 +27,7 @@ use App\Schedule\ScheduleStore;
 final class UserScheduleController
 {
     private readonly TmdbAnimeClassifier $animeClassifier;
+    private readonly TmdbSnapshotImageService $images;
 
     public function __construct(
         private readonly View $view,
@@ -37,8 +37,11 @@ final class UserScheduleController
         private readonly ScheduleStore $schedule,
         private readonly TmdbCatalog $tmdb,
         ?TmdbAnimeClassifier $animeClassifier = null,
+        ?TmdbSnapshotImageService $images = null,
+        private readonly ?PersonalEmptyDiscoveryService $emptyDiscovery = null,
     ) {
         $this->animeClassifier = $animeClassifier ?? new TmdbAnimeClassifier();
+        $this->images = $images ?? new TmdbSnapshotImageService($tmdb);
     }
 
     public function index(Request $request): Response
@@ -59,13 +62,15 @@ final class UserScheduleController
             $pageData = $this->schedule->paginateForUser($userId, $type, $today, $pageData->lastPage(), 30, $animeOnly);
         }
 
+        $hasAnyItems = $this->schedule->countForUser($userId) > 0;
         return Response::html($this->view->render('pages/schedule', [
             'title' => 'Agenda — Flickary', 'currentRoute' => 'agenda', 'auth' => $this->auth,
             'csrf' => $this->csrf, 'searchQuery' => '', 'pageData' => $pageData,
-            'hasAnyItems' => $this->schedule->countForUser($userId) > 0,
+            'hasAnyItems' => $hasAnyItems,
             'typeFilter' => $typeFilter, 'today' => $today,
-            'posterUrls' => $this->posterUrls($pageData->items),
+            'posterUrls' => $this->images->posters($pageData->items),
             'messages' => $this->session->consumeFlash(),
+            'emptyDiscovery' => $hasAnyItems ? null : $this->emptyDiscovery?->page(),
         ]));
     }
 
@@ -154,14 +159,4 @@ final class UserScheduleController
     private function mediaPath(string $type, int $id): string { return ($type === 'movie' ? '/filmes/' : '/series/') . $id; }
     private function seasonPath(int $id, int $season): string { return '/series/' . $id . '/temporadas/' . $season; }
 
-    /** @param list<ScheduleEntry> $items @return array<int,string> */
-    private function posterUrls(array $items): array
-    {
-        if (!array_filter($items, static fn (ScheduleEntry $item): bool => $item->posterPath !== null)) { return []; }
-        try { $configuration = $this->tmdb->configuration(); } catch (TmdbException) { return []; }
-        $size = (new TmdbImageSizeSelector())->poster($configuration->posterSizes); if ($size === null) { return []; }
-        $builder = new TmdbImageUrlBuilder($configuration); $urls = [];
-        foreach ($items as $item) { $url = $builder->posterUrl($item->posterPath, $size); if ($url !== null) { $urls[$item->id] = $url; } }
-        return $urls;
-    }
 }

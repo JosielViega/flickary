@@ -53,9 +53,10 @@ use App\Integrations\Tmdb\TmdbClient;
 use App\Integrations\Tmdb\FileTmdbPayloadCache;
 use App\Discovery\ContentDiscoveryService;
 use App\Discovery\MediaCompanionShelfService;
-use App\Home\HomeImageService;
 use App\Home\HomeEditorialService;
 use App\Home\HomePersonalService;
+use App\Media\TmdbSnapshotImageService;
+use App\Personal\PersonalEmptyDiscoveryService;
 use App\Navigation\PartialNavigationRequest;
 use Dotenv\Dotenv;
 
@@ -138,9 +139,10 @@ $tmdb = new TmdbClient(
 );
 $contentDiscovery = new ContentDiscoveryService($tmdb, $tmdb);
 $mediaCompanions = new MediaCompanionShelfService($tmdb, $tmdb);
-$homeImages = new HomeImageService($tmdb);
-$homeEditorial = new HomeEditorialService($tmdb, $homeImages);
-$homePersonal = new HomePersonalService($userMedia, $userSchedule, $watchHistory, $homeImages);
+$snapshotImages = new TmdbSnapshotImageService($tmdb);
+$homeEditorial = new HomeEditorialService($tmdb, $snapshotImages);
+$homePersonal = new HomePersonalService($userMedia, $userSchedule, $watchHistory, $snapshotImages);
+$personalEmptyDiscovery = new PersonalEmptyDiscoveryService($tmdb, $snapshotImages);
 $request = Request::capture();
 $partialNavigation = new PartialNavigationRequest($request);
 
@@ -173,6 +175,8 @@ return [
     'media_companions' => $mediaCompanions,
     'home_editorial' => $homeEditorial,
     'home_personal' => $homePersonal,
+    'snapshot_images' => $snapshotImages,
+    'personal_empty_discovery' => $personalEmptyDiscovery,
     'username_policy' => new UsernamePolicy(),
     'external_identities' => $externalIdentities,
     'profiles' => $profiles,
