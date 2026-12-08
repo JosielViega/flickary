@@ -46,6 +46,7 @@ final class DirectMessageController
             'csrf' => $this->csrf,
             'conversations' => $this->messages->paginateConversations($userId, $this->page($request->query('page', 1)), self::INBOX_PER_PAGE),
             'currentUserId' => $userId,
+            'partialCacheable' => false,
         ]));
     }
 
@@ -147,6 +148,7 @@ final class DirectMessageController
             'messageBody' => $body,
             'messageError' => $error,
             'pairBlocked'=>$blocked,
+            'partialCacheable' => false,
         ]), $status);
     }
 
@@ -161,6 +163,7 @@ final class DirectMessageController
         return Response::html($this->view->render('pages/404', [
             'title' => 'Conversa não encontrada', 'path' => $path, 'currentRoute' => 'social',
             'auth' => $this->auth, 'csrf' => $this->csrf,
+            'partialCacheable' => false,
         ]), 404);
     }
 }

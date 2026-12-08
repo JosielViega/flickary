@@ -1,5 +1,11 @@
 # Changelog
 
+## Etapa 38 — Communication Experience
+
+- Mensagens ganhou inbox compacto, previews e badges não lidos, conversas com agrupamento temporal, balões modernos, paginação bidirecional e compositor reduzido.
+- Notificações agora organiza os cinco eventos sociais em linhas contextuais e grupos Hoje, Ontem e Anteriores, preservando abertura e leitura exclusivamente por POST com CSRF.
+- Inbox, conversa, erros autorizados e notificações desativam o cache de fragments privados; avatars externos são aceitos somente via HTTPS com fallback local.
+
 ## Etapa 37 — Collection & Statistics Experience
 
 - Favoritos e Avaliações agora são coleções poster-first com filtros compactos, badges pessoais, paginação compartilhada e estados vazios editoriais resilientes.

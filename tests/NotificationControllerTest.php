@@ -16,6 +16,7 @@ use App\Notifications\SocialNotificationPage;
 use App\Notifications\SocialNotificationReader;
 use App\Notifications\SocialNotificationStore;
 use App\Notifications\SocialNotificationType;
+use App\Navigation\PartialNavigationRequest;
 use PHPUnit\Framework\TestCase;
 
 final class NotificationControllerTest extends TestCase
@@ -56,6 +57,32 @@ final class NotificationControllerTest extends TestCase
         self::assertSame('/social/atividades/31', (new SocialNotification($base[0], SocialNotificationType::ActivityComment, $base[1], $base[2], $base[3], $base[4], 31, 9, null, '2026-11-17 10:00:00'))->destination());
     }
 
+    public function testAllTypesRenderGroupedSafeAndPrivateFragmentsAreNotCached(): void
+    {
+        $this->auth->login(7); $fake = new NotificationFake(); $today = date('Y-m-d'); $yesterday = date('Y-m-d', strtotime('-1 day'));
+        $types = SocialNotificationType::cases();
+        foreach ($types as $index => $type) {
+            $fake->items[] = new SocialNotification($index + 1, $type, 20 + $index, 'actor.' . $index, 'Ator <' . $index . '>', $index === 0 ? 'http://unsafe.test/avatar.jpg' : null, 31, 9, $index === 4 ? 'read' : null, ($index < 2 ? $today : $yesterday) . ' ' . sprintf('%02d:00:00', 12 - $index));
+        }
+        $fake->unread = 4; $fake->total = 31;
+        $response = $this->controller($fake, true)->index(new Request());
+        self::assertStringContainsString('data-cacheable="0"', $response->body());
+        self::assertStringContainsString('<h2>Hoje</h2>', $response->body());
+        self::assertStringContainsString('<h2>Ontem</h2>', $response->body());
+        self::assertStringContainsString('solicitou seguir você.', $response->body());
+        self::assertStringContainsString('começou a seguir você.', $response->body());
+        self::assertStringContainsString('aceitou sua solicitação para seguir.', $response->body());
+        self::assertStringContainsString('curtiu sua atividade.', $response->body());
+        self::assertStringContainsString('comentou na sua atividade.', $response->body());
+        self::assertStringContainsString('/notificacoes?page=2', $response->body());
+        self::assertStringNotContainsString('http://unsafe.test/avatar.jpg', $response->body());
+        self::assertStringNotContainsString('<0>', $response->body());
+
+        $missing = $this->controller($fake, true)->open(new Request(parsedBody: ['_token' => (new Csrf($this->session))->token()]), '999');
+        self::assertSame(404, $missing->status());
+        self::assertStringContainsString('data-cacheable="0"', $missing->body());
+    }
+
     public function testOptionalLayoutContextSkipsGuestQueryAndCapsBadge():void
     {
         $fake=new NotificationFake();$provider=new NotificationLayoutContextProvider($this->auth,$fake);self::assertSame(['notificationUnreadCount'=>0],$provider->context());self::assertSame(0,$fake->countCalls);
@@ -63,13 +90,13 @@ final class NotificationControllerTest extends TestCase
         self::assertSame(4,$fake->countCalls);self::assertInstanceOf(View::class,new View(dirname(__DIR__).'/resources/views'));
     }
 
-    private function controller(NotificationFake$fake):NotificationController{return new NotificationController(new View(dirname(__DIR__).'/resources/views'),$this->auth,new Csrf($this->session),$fake,$fake);}
+    private function controller(NotificationFake$fake,bool$partial=false):NotificationController{$view=new View(dirname(__DIR__).'/resources/views',partialNavigation:$partial?new PartialNavigationRequest(new Request(server:['REQUEST_METHOD'=>'GET','HTTP_X_FLICKARY_NAVIGATION'=>'partial'])):null);return new NotificationController($view,$this->auth,new Csrf($this->session),$fake,$fake);}
 }
 
 final class NotificationFake implements SocialNotificationReader,SocialNotificationStore
 {
-    public array$items=[];public int$unread=0;public int$countCalls=0;public ?SocialNotification$found=null;public bool$markResult=true;public array$markCalls=[];public array$markAllCalls=[];
-    public function paginateForUser(int$userId,int$page,int$perPage):SocialNotificationPage{return new SocialNotificationPage($this->items,count($this->items),$page,$perPage);}
+    public array$items=[];public int$total=0;public int$unread=0;public int$countCalls=0;public ?SocialNotification$found=null;public bool$markResult=true;public array$markCalls=[];public array$markAllCalls=[];
+    public function paginateForUser(int$userId,int$page,int$perPage):SocialNotificationPage{return new SocialNotificationPage($this->items,$this->total?:count($this->items),$page,$perPage);}
     public function countUnread(int$userId):int{$this->countCalls++;return$this->unread;}
     public function findForRecipient(int$recipientUserId,int$notificationId):?SocialNotification{return$this->found;}
     public function markRead(int$recipientUserId,int$notificationId):bool{$this->markCalls[]=[$recipientUserId,$notificationId];return$this->markResult;}

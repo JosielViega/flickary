@@ -322,9 +322,17 @@ Mudar de público para privado preserva followers já aceitos. Mudar de privado 
 
 ## Notificações sociais
 
-`/notificacoes` reúne solicitações para seguir, novos seguidores públicos, solicitações aceitas, curtidas e comentários. O badge do layout mostra somente a contagem não lida (até `99+`) no próximo request HTML normal. Abrir ou marcar todas como lidas usa POST, CSRF e destino definido no servidor.
+`/notificacoes` reúne solicitações para seguir, novos seguidores públicos, solicitações aceitas, curtidas e comentários em grupos temporais compactos. O badge do layout mostra somente a contagem não lida (até `99+`) no próximo request HTML normal. Abrir ou marcar todas como lidas usa POST, CSRF e destino definido no servidor.
 
 A migration cria notificações apenas para solicitações ainda pendentes. Follows aceitos, curtidas e comentários antigos não recebem backfill. Cancelar ou recusar uma solicitação remove sua notificação; descurtir remove a notificação da curtida; excluir comentário ou histórico limpa notificações relacionadas por cascade. A caixa não usa TMDB e não possui push, e-mail, polling, WebSocket ou SSE.
+
+## Communication Experience
+
+`/mensagens` usa uma inbox paginada e compacta com preview, horário, badge não lido e indicação de somente leitura. Conversas preservam o histórico em ordem cronológica dentro da página, agrupam mensagens por data e usam balões distintos para envio e recebimento. A página 1 contém as mensagens mais recentes; os links server-side levam às páginas anteriores e de volta às mais recentes.
+
+O compositor fica no fluxo normal da página, envia texto simples por POST com CSRF e mantém o conteúdo após erro de validação. Abrir uma conversa não altera dados via GET: mensagens não lidas são abertas ou marcadas por formulários POST explícitos. Denúncias permanecem disponíveis somente nas mensagens recebidas elegíveis.
+
+Inbox, conversa e notificações definem seus fragments como não cacheáveis. Os badges do App Shell são atualizados no próximo HTML completo, pois a navegação parcial não usa polling, WebSocket ou atualização otimista. Avatars remotos exigem HTTPS, têm tamanho de URL limitado, `no-referrer` e fallback por inicial.
 
 ## Home cinematográfica
 

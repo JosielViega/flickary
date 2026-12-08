@@ -206,7 +206,7 @@ final class ApplicationRoutesTest extends TestCase
         $authenticatedRequest = $this->request('GET', '/notificacoes');
         $authenticated = $this->router($authenticatedRequest, true)->dispatch($authenticatedRequest);
         self::assertSame(200, $authenticated->status());
-        self::assertStringContainsString('Você ainda não tem notificações.', $authenticated->body());
+        self::assertStringContainsString('Tudo em dia.', $authenticated->body());
         self::assertStringContainsString('href="/social" aria-current="page"', $authenticated->body());
         self::assertStringContainsString('bottom-nav__item is-active', $authenticated->body());
     }
@@ -229,7 +229,7 @@ final class ApplicationRoutesTest extends TestCase
         $request = $this->request('GET', '/mensagens');
         $response = $this->router($request, true)->dispatch($request);
         self::assertSame(200, $response->status());
-        self::assertStringContainsString('Você ainda não tem conversas.', $response->body());
+        self::assertStringContainsString('Sua caixa está pronta.', $response->body());
         self::assertStringContainsString('href="/social" aria-current="page"', $response->body());
     }
 

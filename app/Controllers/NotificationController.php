@@ -48,6 +48,7 @@ final class NotificationController
                 self::PER_PAGE,
             ),
             'unreadCount' => $this->notifications->countUnread($userId),
+            'partialCacheable' => false,
         ]));
     }
 
@@ -104,6 +105,7 @@ final class NotificationController
             'currentRoute' => 'social',
             'auth' => $this->auth,
             'csrf' => $this->csrf,
+            'partialCacheable' => false,
         ]), 404);
     }
 }
