@@ -146,6 +146,9 @@ $mediaPreferences = new UserMediaPreferenceController(
     $app['session'],
     $app['media_preferences'],
     $app['tmdb'],
+    null,
+    $app['snapshot_images'] ?? null,
+    $app['personal_empty_discovery'] ?? null,
 );
 $season = new SeriesSeasonController(
     $app['view'],
@@ -173,7 +176,7 @@ $schedule = new UserScheduleController(
     null, $app['snapshot_images'] ?? null, $app['personal_empty_discovery'] ?? null,
 );
 $statistics = new StatisticsController(
-    $app['view'], $app['auth'], $app['csrf'], $app['personal_statistics'],
+    $app['view'], $app['auth'], $app['csrf'], $app['personal_statistics'], $app['personal_empty_discovery'] ?? null,
 );
 $about = new AboutController(
     $app['view'],

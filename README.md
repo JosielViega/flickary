@@ -334,6 +334,12 @@ A Home combina um destaque real e prateleiras de tendências e lançamentos do T
 
 Minha Lista, Agenda e Histórico representam Presente, Futuro e Passado com navegação compacta e responsiva. Filtros e paginação continuam server-side por GET; reagendamento, correção de data e remoção permanecem em POST com CSRF e redirect 303. Pôsteres usam os snapshots locais existentes e uma única configuração de imagens TMDB por request. Somente estados globais vazios consultam a prateleira de tendências, com fallback seguro quando o catálogo está indisponível.
 
+## Coleções e estatísticas
+
+Favoritos e Avaliações reutilizam o grid poster-first da jornada pessoal, com filtros por tipo em links GET, paginação server-side, nota de 1 a 10 e fallback local quando imagens TMDB não estão disponíveis. Estados globalmente vazios podem exibir a mesma prateleira editorial resiliente da Minha Lista; filtros vazios permanecem locais.
+
+Estatísticas apresenta o tempo conhecido sem estimar durações ausentes, mantém progresso atual separado do Histórico e organiza atividade mensal, Minha Lista, Agenda, Anime, favoritos e avaliações usando exclusivamente o DTO local existente. Os fragments de `/favoritos`, `/avaliacoes` e `/estatisticas` nunca entram no cache de navegação em memória.
+
 ## Identidade visual
 
 A pasta `Designer/` contém a referência oficial da identidade visual do Flickary, incluindo o conceito **Cinematic Dark — Deep Blue**.

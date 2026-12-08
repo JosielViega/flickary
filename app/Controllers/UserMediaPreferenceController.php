@@ -13,9 +13,9 @@ use App\Core\View;
 use App\Integrations\Tmdb\TmdbAnimeClassifier;
 use App\Integrations\Tmdb\TmdbCatalog;
 use App\Integrations\Tmdb\TmdbException;
-use App\Integrations\Tmdb\TmdbImageSizeSelector;
-use App\Integrations\Tmdb\TmdbImageUrlBuilder;
 use App\Integrations\Tmdb\TmdbMediaId;
+use App\Media\TmdbSnapshotImageService;
+use App\Personal\PersonalEmptyDiscoveryService;
 use App\Preferences\PersonalRating;
 use App\Preferences\UserMediaPreferenceDraft;
 use App\Preferences\UserMediaPreferenceStore;
@@ -23,6 +23,7 @@ use App\Preferences\UserMediaPreferenceStore;
 final class UserMediaPreferenceController
 {
     private readonly TmdbAnimeClassifier $animeClassifier;
+    private readonly TmdbSnapshotImageService $images;
 
     public function __construct(
         private readonly View $view,
@@ -32,8 +33,11 @@ final class UserMediaPreferenceController
         private readonly UserMediaPreferenceStore $preferences,
         private readonly TmdbCatalog $tmdb,
         ?TmdbAnimeClassifier $animeClassifier = null,
+        ?TmdbSnapshotImageService $images = null,
+        private readonly ?PersonalEmptyDiscoveryService $emptyDiscovery = null,
     ) {
         $this->animeClassifier = $animeClassifier ?? new TmdbAnimeClassifier();
+        $this->images = $images ?? new TmdbSnapshotImageService($tmdb);
     }
 
     public function save(Request $request, string $rawId, string $mediaType): Response
@@ -133,6 +137,10 @@ final class UserMediaPreferenceController
                 : $this->preferences->paginateRated($userId, $mediaType, $animeOnly, $page, 24);
         }
 
+        $hasAnyItems = $mode === 'favorites'
+            ? $this->preferences->countFavorites($userId) > 0
+            : $this->preferences->countRated($userId) > 0;
+
         return Response::html($this->view->render('pages/preferences', [
             'title' => ($mode === 'favorites' ? 'Favoritos' : 'Avaliações') . ' — Flickary',
             'currentRoute' => 'library',
@@ -141,39 +149,13 @@ final class UserMediaPreferenceController
             'searchQuery' => '',
             'mode' => $mode,
             'pageData' => $pageData,
-            'hasAnyItems' => $mode === 'favorites'
-                ? $this->preferences->countFavorites($userId) > 0
-                : $this->preferences->countRated($userId) > 0,
+            'hasAnyItems' => $hasAnyItems,
             'typeFilter' => $typeFilter,
-            'posterUrls' => $this->posterUrls($pageData->items),
+            'posterUrls' => $this->images->posters($pageData->items),
             'messages' => $this->session->consumeFlash(),
+            'emptyDiscovery' => $hasAnyItems ? null : $this->emptyDiscovery?->page(),
+            'partialCacheable' => false,
         ]));
-    }
-
-    /** @param list<\App\Preferences\UserMediaPreference> $items @return array<int,string> */
-    private function posterUrls(array $items): array
-    {
-        if (!array_filter($items, static fn ($item): bool => $item->posterPath !== null)) {
-            return [];
-        }
-        try {
-            $configuration = $this->tmdb->configuration();
-        } catch (TmdbException) {
-            return [];
-        }
-        $size = (new TmdbImageSizeSelector())->poster($configuration->posterSizes);
-        if ($size === null) {
-            return [];
-        }
-        $builder = new TmdbImageUrlBuilder($configuration);
-        $urls = [];
-        foreach ($items as $item) {
-            $url = $builder->posterUrl($item->posterPath, $size);
-            if ($url !== null) {
-                $urls[$item->id] = $url;
-            }
-        }
-        return $urls;
     }
 
     private function detailsPath(string $mediaType, int $id): string

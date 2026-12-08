@@ -14,6 +14,7 @@ use App\Integrations\Tmdb\TmdbCatalog;
 use App\Integrations\Tmdb\TmdbException;
 use App\Integrations\Tmdb\TmdbImageConfiguration;
 use App\Integrations\Tmdb\TmdbMediaDetails;
+use App\Navigation\PartialNavigationRequest;
 use App\Preferences\UserMediaPreference;
 use App\Preferences\UserMediaPreferenceDraft;
 use App\Preferences\UserMediaPreferencePage;
@@ -91,14 +92,28 @@ final class UserMediaPreferenceControllerTest extends TestCase
         self::assertTrue($store->lastAnimeOnly);
         $ratings=$controller->ratings(new Request(queryParams:['tipo'=>'filmes']));
         self::assertSame(200,$favorite->status());self::assertSame(200,$ratings->status());
-        self::assertStringContainsString('&lt;script&gt;bad&lt;/script&gt;',$favorite->body());self::assertStringContainsString('Sua nota 9/10',$ratings->body());
-        self::assertSame([['configuration'],['configuration']],$catalog->calls);
+        self::assertStringContainsString('&lt;script&gt;bad&lt;/script&gt;',$favorite->body());self::assertStringContainsString('★ 9/10',$ratings->body());
+        self::assertStringContainsString('aria-label="Avaliação pessoal: 9 de 10"',$ratings->body());
+        self::assertStringContainsString('aria-label="Favorito"',$ratings->body());
+        self::assertStringContainsString('class="personal-poster-grid preference-grid"',$ratings->body());
+        self::assertStringContainsString('href="/avaliacoes?tipo=anime"',$ratings->body());
+        self::assertStringNotContainsString('<select',$ratings->body());
+        self::assertSame([['configuration']],$catalog->calls);
     }
 
-    private function fixture(bool$authenticated=true):array
+    public function testPersonalCollectionsDisablePartialFragmentCache(): void
+    {
+        [$controller]=$this->fixture(true,true);
+        self::assertStringContainsString('data-cacheable="0"',$controller->favorites(new Request())->body());
+        self::assertStringContainsString('data-cacheable="0"',$controller->ratings(new Request())->body());
+    }
+
+    private function fixture(bool$authenticated=true,bool$partial=false):array
     {
         $session=new Session(false);$auth=new Auth($session);if($authenticated)$auth->login(7);$csrf=new Csrf($session);$store=new PreferenceMemoryStore();$catalog=new PreferenceCatalog($this->details('movie',false));
-        return [new UserMediaPreferenceController(new View(dirname(__DIR__).'/resources/views'),$auth,$csrf,$session,$store,$catalog),$store,$catalog,$csrf];
+        $request=new Request(server:$partial?['REQUEST_METHOD'=>'GET','HTTP_X_FLICKARY_NAVIGATION'=>'partial']:[]);
+        $view=new View(dirname(__DIR__).'/resources/views',partialNavigation:new PartialNavigationRequest($request));
+        return [new UserMediaPreferenceController($view,$auth,$csrf,$session,$store,$catalog),$store,$catalog,$csrf];
     }
     private function details(string$type,bool$anime=false,bool$adult=false):TmdbMediaDetails
     {

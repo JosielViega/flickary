@@ -9,6 +9,7 @@ use App\Core\Csrf;
 use App\Core\Response;
 use App\Core\View;
 use App\Media\UserMediaStatus;
+use App\Personal\PersonalEmptyDiscoveryService;
 use App\Statistics\StatisticsReader;
 
 final class StatisticsController
@@ -18,6 +19,7 @@ final class StatisticsController
         private readonly Auth $auth,
         private readonly Csrf $csrf,
         private readonly StatisticsReader $statistics,
+        private readonly ?PersonalEmptyDiscoveryService $emptyDiscovery = null,
     ) {
     }
 
@@ -28,14 +30,18 @@ final class StatisticsController
             return Response::redirect('/login', 303);
         }
 
+        $statistics = $this->statistics->readForUser($userId, date('Y-m-d'));
+
         return Response::html($this->view->render('pages/statistics', [
             'title' => 'Estatísticas — Flickary',
             'currentRoute' => 'statistics',
             'auth' => $this->auth,
             'csrf' => $this->csrf,
             'searchQuery' => '',
-            'statistics' => $this->statistics->readForUser($userId, date('Y-m-d')),
+            'statistics' => $statistics,
             'statusOptions' => UserMediaStatus::options(),
+            'emptyDiscovery' => $statistics->hasAnyData() ? null : $this->emptyDiscovery?->page(),
+            'partialCacheable' => false,
         ]));
     }
 }

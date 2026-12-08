@@ -1,5 +1,11 @@
 # Changelog
 
+## Etapa 37 — Collection & Statistics Experience
+
+- Favoritos e Avaliações agora são coleções poster-first com filtros compactos, badges pessoais, paginação compartilhada e estados vazios editoriais resilientes.
+- Estatísticas ganhou destaque cinematográfico para o tempo registrado, atividade mensal proporcional e acessível, distribuição da Minha Lista e uma leitura compacta de Passado, Presente e Futuro.
+- As três páginas pessoais revalidam a sessão na navegação parcial; imagens usam `TmdbSnapshotImageService`, mantendo snapshots e fallback offline sem consultas de detalhes.
+
 ## Etapa 36 — Social Experience
 
 - O Feed Social ganhou cabeçalho compacto, publicações cinematográficas poster-first e interações acessíveis com a mesma semântica real de visualizações compartilhadas.
