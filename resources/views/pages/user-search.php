@@ -1,8 +1,7 @@
 <?php /** @var ?\App\Social\PublicProfilePage $results */ ?>
 <section class="people-page" aria-labelledby="people-search-title">
     <header class="people-page__header">
-        <p class="eyebrow">Comunidade Flickary</p><h1 id="people-search-title">Encontrar pessoas</h1>
-        <p>Busque por username ou nome de exibição.</p>
+        <a href="/social">← Social</a><h1 id="people-search-title">Encontrar pessoas</h1>
         <form class="people-search" method="get" action="/usuarios" role="search">
             <label class="visually-hidden" for="people-query">Username ou nome</label>
             <input id="people-query" type="search" name="q" value="<?= e($query) ?>" minlength="2" maxlength="100" placeholder="Ex.: @josiel ou Josiel" autocomplete="off">
@@ -21,5 +20,5 @@
                 <?= $results->page<$results->totalPages()?'<a rel="next" href="'.e($base.'&page='.($results->page+1)).'">Próxima →</a>':'<span aria-disabled="true">Próxima →</span>' ?>
             </nav>
         <?php endif; ?>
-    <?php else: ?><div class="people-empty"><h2>Histórias também conectam pessoas.</h2><p>Digite ao menos dois caracteres para começar.</p></div><?php endif; ?>
+    <?php else: ?><div class="people-empty"><h2>Encontre sua próxima companhia de tela.</h2><p>Digite ao menos dois caracteres para começar.</p></div><?php endif; ?>
 </section>

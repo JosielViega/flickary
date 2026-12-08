@@ -9,10 +9,7 @@ use App\Core\Csrf;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\View;
-use App\Integrations\Tmdb\TmdbCatalog;
-use App\Integrations\Tmdb\TmdbException;
-use App\Integrations\Tmdb\TmdbImageSizeSelector;
-use App\Integrations\Tmdb\TmdbImageUrlBuilder;
+use App\Media\TmdbSnapshotImageService;
 use App\Social\FollowStore;
 use App\Social\SocialActivityLikeResult;
 use App\Social\SocialActivityLikeStore;
@@ -29,7 +26,7 @@ final class SocialFeedController
         private readonly SocialFeedReader $feed,
         private readonly FollowStore $follows,
         private readonly SocialActivityLikeStore $likes,
-        private readonly TmdbCatalog $tmdb,
+        private readonly TmdbSnapshotImageService $images,
     ) {
     }
 
@@ -92,32 +89,18 @@ final class SocialFeedController
             'activities' => $activities,
             'followsAnyone' => $this->follows->countFollowing($userId) > 0,
             'posterUrls' => $this->posterUrls($activities->items),
+            'partialCacheable' => false,
         ]));
     }
 
     /** @param list<\App\Social\SocialActivity> $activities */
     private function posterUrls(array $activities): array
     {
-        if (!array_filter($activities, static fn ($activity): bool => $activity->posterPath !== null)) {
-            return [];
-        }
-
-        try {
-            $configuration = $this->tmdb->configuration();
-        } catch (TmdbException) {
-            return [];
-        }
-
-        $size = (new TmdbImageSizeSelector())->poster($configuration->posterSizes);
-        if ($size === null) {
-            return [];
-        }
-
-        $builder = new TmdbImageUrlBuilder($configuration);
         $urls = [];
         foreach ($activities as $activity) {
-            if ($activity->posterPath !== null) {
-                $urls[$activity->historyId] = $builder->posterUrl($activity->posterPath, $size);
+            $url = $this->images->poster($activity->posterPath);
+            if ($url !== null) {
+                $urls[$activity->historyId] = $url;
             }
         }
 
@@ -156,6 +139,7 @@ final class SocialFeedController
             'currentRoute' => 'social',
             'auth' => $this->auth,
             'csrf' => $this->csrf,
+            'partialCacheable' => false,
         ]), 404);
     }
 }

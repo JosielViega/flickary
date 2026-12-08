@@ -20,6 +20,7 @@ use App\Integrations\Tmdb\TmdbException;
 use App\Integrations\Tmdb\TmdbImageConfiguration;
 use App\Integrations\Tmdb\TmdbMediaDetails;
 use App\Integrations\Tmdb\TmdbSeasonDetails;
+use App\Navigation\PartialNavigationRequest;
 use App\Social\FollowStore;
 use App\Social\FollowRequestPage;
 use App\Social\FollowRequestStore;
@@ -155,7 +156,7 @@ final class SocialControllersTest extends TestCase
         self::assertStringContainsString('<meta data-flickary-page-head property="og:description" content="Cinema &amp; séries">', $response->body());
         self::assertStringContainsString('<meta data-flickary-page-head property="og:image" content="https://app.example.test/base/assets/images/flickary-share.png">', $response->body());
         self::assertStringContainsString('data-share-url="https://app.example.test/base/u/social.user"', $response->body());
-        self::assertStringContainsString('<script src="/assets/js/share.js?v=35.0" defer></script>', $response->body());
+        self::assertStringContainsString('<script src="/assets/js/share.js?v=36.0" defer></script>', $response->body());
     }
 
     public function testProfileMessageActionReflectsMutualAndHistoricalConversation(): void
@@ -261,6 +262,29 @@ final class SocialControllersTest extends TestCase
         self::assertSame(200,$response->status());
         self::assertStringContainsString('&lt;b&gt;Name&lt;/b&gt;',$response->body());
         self::assertStringContainsString('Perfil público',$response->body());
+    }
+
+    public function testUserSearchRejectsUnsafeAvatarMarkup(): void
+    {
+        $this->profiles->profile = new PublicProfile(10, 'social.user', 'Social User', null, 'http://unsafe.example/avatar.jpg', null, false, '2026-01-02 10:00:00');
+        $response = (new UserSearchController($this->view(), $this->auth, $this->csrf, $this->profiles))
+            ->index(new Request(queryParams: ['q' => 'social']));
+
+        self::assertStringNotContainsString('unsafe.example', $response->body());
+        self::assertStringContainsString('user-card__avatar', $response->body());
+    }
+
+    public function testUserSearchAndFollowRequestFragmentsRevalidateAuthorization(): void
+    {
+        $request = new Request(server: ['HTTP_X_FLICKARY_NAVIGATION' => 'partial']);
+        $view = new View(dirname(__DIR__) . '/resources/views', partialNavigation: new PartialNavigationRequest($request));
+        $this->auth->login(22);
+
+        $search = new UserSearchController($view, $this->auth, $this->csrf, $this->profiles);
+        self::assertStringContainsString('data-cacheable="0"', $search->index(new Request(queryParams: ['q' => 'social']))->body());
+
+        $requests = new FollowRequestController($view, $this->auth, $this->csrf, $this->session, new UsernamePolicy(), $this->profiles, $this->followRequests);
+        self::assertStringContainsString('data-cacheable="0"', $requests->index(new Request())->body());
     }
 
     private function publicController(?TmdbCatalog $catalog = null): PublicProfileController

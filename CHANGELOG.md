@@ -1,5 +1,11 @@
 # Changelog
 
+## Etapa 36 — Social Experience
+
+- O Feed Social ganhou cabeçalho compacto, publicações cinematográficas poster-first e interações acessíveis com a mesma semântica real de visualizações compartilhadas.
+- Atividade detalhada, compositor, comentários, ações contextuais, histórico pessoal e busca de pessoas agora seguem uma linguagem social mais densa e responsiva, sem depender de JavaScript.
+- Feed, atividade, Meus comentários, busca de pessoas e solicitações revalidam autorização em toda navegação parcial; pôsteres reutilizam `TmdbSnapshotImageService` com uma configuração por request e fallback offline.
+
 ## Etapa 35 — Profile Experience
 
 - Perfis pessoal e público agora compartilham hero cinematográfico, avatar destacado e capa com fallback abstrato ou composição de favoritos autorizados.

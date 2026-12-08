@@ -9,10 +9,7 @@ use App\Core\Csrf;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\View;
-use App\Integrations\Tmdb\TmdbCatalog;
-use App\Integrations\Tmdb\TmdbException;
-use App\Integrations\Tmdb\TmdbImageSizeSelector;
-use App\Integrations\Tmdb\TmdbImageUrlBuilder;
+use App\Media\TmdbSnapshotImageService;
 use App\Social\SocialActivityCommentCreateResult;
 use App\Social\SocialActivityCommentReader;
 use App\Social\SocialActivityCommentStore;
@@ -30,7 +27,7 @@ final class SocialActivityController
         private readonly Csrf $csrf,
         private readonly SocialActivityCommentReader $comments,
         private readonly SocialActivityCommentStore $commentStore,
-        private readonly TmdbCatalog $tmdb,
+        private readonly TmdbSnapshotImageService $images,
     ) {
     }
 
@@ -133,22 +130,13 @@ final class SocialActivityController
             'posterUrl' => $this->posterUrl($detail),
             'commentBody' => $commentBody,
             'commentError' => $commentError,
+            'partialCacheable' => false,
         ]), $status);
     }
 
     private function posterUrl(SocialActivityDetail $detail): ?string
     {
-        $path = $detail->activity->posterPath;
-        if ($path === null) {
-            return null;
-        }
-        try {
-            $configuration = $this->tmdb->configuration();
-        } catch (TmdbException) {
-            return null;
-        }
-        $size = (new TmdbImageSizeSelector())->poster($configuration->posterSizes);
-        return $size === null ? null : (new TmdbImageUrlBuilder($configuration))->posterUrl($path, $size);
+        return $this->images->poster($detail->activity->posterPath);
     }
 
     private function positiveId(string $value): ?int
@@ -171,6 +159,7 @@ final class SocialActivityController
         return Response::html($this->view->render('pages/404', [
             'title' => 'Conteúdo social não encontrado', 'path' => $path,
             'currentRoute' => 'social', 'auth' => $this->auth, 'csrf' => $this->csrf,
+            'partialCacheable' => false,
         ]), 404);
     }
 }

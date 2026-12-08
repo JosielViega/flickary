@@ -49,7 +49,7 @@ $messageUnreadLabel = $messageUnreadCount === 1 ? '1 não lida' : $messageUnread
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/assets/css/app.css?v=35.0">
+    <link rel="stylesheet" href="/assets/css/app.css?v=36.0">
 </head>
 <body>
     <div class="navigation-progress" aria-hidden="true"><span></span></div>
@@ -79,6 +79,9 @@ $messageUnreadLabel = $messageUnreadCount === 1 ? '1 não lida' : $messageUnread
         </symbol>
         <symbol id="icon-bell" viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></symbol>
         <symbol id="icon-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></symbol>
+        <symbol id="icon-heart" viewBox="0 0 24 24"><path d="M20.8 4.7a5.5 5.5 0 0 0-7.8 0L12 5.8l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.5a5.5 5.5 0 0 0 0-7.8Z"/></symbol>
+        <symbol id="icon-comment" viewBox="0 0 24 24"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4Z"/></symbol>
+        <symbol id="icon-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
     </svg>
 
     <div class="app-shell">
@@ -214,7 +217,7 @@ $messageUnreadLabel = $messageUnreadCount === 1 ? '1 não lida' : $messageUnread
             <?php endif; ?>
         </nav>
     </div>
-    <script src="/assets/js/share.js?v=35.0" defer></script>
-    <script src="/assets/js/app-navigation.js?v=35.0" defer></script>
+    <script src="/assets/js/share.js?v=36.0" defer></script>
+    <script src="/assets/js/app-navigation.js?v=36.0" defer></script>
 </body>
 </html>

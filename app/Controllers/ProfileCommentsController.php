@@ -40,6 +40,7 @@ final class ProfileCommentsController
             'auth' => $this->auth,
             'csrf' => $this->csrf,
             'comments' => $this->comments->paginateForAuthor($userId, $page, self::PER_PAGE),
+            'partialCacheable' => false,
         ]));
     }
 }

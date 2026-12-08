@@ -32,6 +32,7 @@ final class UserSearchController
         return Response::html($this->view->render('pages/user-search', [
             'title'=>'Encontrar pessoas · Flickary','currentRoute'=>'search','auth'=>$this->auth,'csrf'=>$this->csrf,
             'query'=>$query,'validationError'=>$error,'results'=>$results,
+            'partialCacheable' => false,
         ]), $error === null ? 200 : 422);
     }
 

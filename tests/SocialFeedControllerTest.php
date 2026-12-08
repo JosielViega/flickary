@@ -13,6 +13,8 @@ use App\Core\View;
 use App\Integrations\Tmdb\TmdbCatalog;
 use App\Integrations\Tmdb\TmdbException;
 use App\Integrations\Tmdb\TmdbImageConfiguration;
+use App\Media\TmdbSnapshotImageService;
+use App\Navigation\PartialNavigationRequest;
 use App\Social\FollowStore;
 use App\Social\PublicProfilePage;
 use App\Social\SocialActivity;
@@ -58,11 +60,11 @@ final class SocialFeedControllerTest extends TestCase
     {
         $this->auth->login(7);
         $withoutFollows = $this->controller(new SocialFeedPage([], 0, 1, 30), 0)->index(new Request());
-        self::assertStringContainsString('Seu Social ainda está vazio', $withoutFollows->body());
+        self::assertStringContainsString('Seu Social começa aqui', $withoutFollows->body());
         self::assertStringContainsString('href="/usuarios"', $withoutFollows->body());
 
         $withFollows = $this->controller(new SocialFeedPage([], 0, 1, 30), 2)->index(new Request());
-        self::assertStringContainsString('Ainda não há novas atividades compartilhadas', $withFollows->body());
+        self::assertStringContainsString('Nenhuma atividade nova', $withFollows->body());
         self::assertStringNotContainsString('desativou compartilhamento', $withFollows->body());
     }
 
@@ -81,9 +83,9 @@ final class SocialFeedControllerTest extends TestCase
         self::assertStringContainsString('&lt;script&gt;Matrix&lt;/script&gt;', $response->body());
         self::assertStringNotContainsString('<script>Matrix</script>', $response->body());
         self::assertStringContainsString('&lt;img src=x onerror=alert(1)&gt;', $response->body());
-        self::assertStringContainsString('Anime · Filme · 1999', $response->body());
-        self::assertStringContainsString('T1E1', $response->body());
-        self::assertStringContainsString('Assistiu em 21/05/1999', $response->body());
+        self::assertStringContainsString('1999 · Anime · Filme', $response->body());
+        self::assertStringContainsString('T1:E01', $response->body());
+        self::assertStringContainsString('Assistiu em 21 mai 1999', $response->body());
         self::assertStringContainsString('href="/filmes/603"', $response->body());
         self::assertStringContainsString('href="/series/603/temporadas/1"', $response->body());
         self::assertStringContainsString('href="/u/actor.user"', $response->body());
@@ -91,9 +93,9 @@ final class SocialFeedControllerTest extends TestCase
         self::assertStringContainsString('Página 1 de 2', $response->body());
         self::assertStringContainsString('action="/social/atividades/31/descurtir"', $response->body());
         self::assertStringContainsString('aria-pressed="true"', $response->body());
-        self::assertStringContainsString('Curtido · 3', $response->body());
+        self::assertStringContainsString('Descurtir &lt;script&gt;Matrix&lt;/script&gt;, 3 curtidas', $response->body());
         self::assertStringContainsString('action="/social/atividades/32/curtir"', $response->body());
-        self::assertStringContainsString('Curtir · 0', $response->body());
+        self::assertStringContainsString('Curtir Breaking Bad, 0 curtidas', $response->body());
         self::assertSame(5, preg_match_all('/<(?:a|span) class="bottom-nav__item/', $response->body()));
         self::assertStringContainsString('bottom-nav__item is-active', $response->body());
     }
@@ -110,6 +112,20 @@ final class SocialFeedControllerTest extends TestCase
         self::assertSame(0, $tmdb->detailCalls);
         self::assertStringContainsString('Matrix', $response->body());
         self::assertStringNotContainsString('image.tmdb.test', $response->body());
+    }
+
+    public function testLongUnicodeTitleMissingPosterAndInvalidAvatarKeepCardUsable(): void
+    {
+        $this->auth->login(7);
+        $tmdb = new SocialFeedTmdbFake();
+        $title = 'A jornada de 海 e histórias extraordinariamente longas & especiais';
+        $activity = $this->activity(44, title: $title, posterPath: null, avatarUrl: 'http://unsafe.example/avatar.jpg');
+        $response = $this->controller(new SocialFeedPage([$activity], 1, 1, 30), 1, $tmdb)->index(new Request());
+
+        self::assertSame(0, $tmdb->configurationCalls);
+        self::assertStringContainsString('A jornada de 海 e histórias extraordinariamente longas &amp; especiais', $response->body());
+        self::assertStringContainsString('Pôster indisponível', $response->body());
+        self::assertStringNotContainsString('unsafe.example', $response->body());
     }
 
     public function testLikeRequiresAuthCsrfAndValidInternalId(): void
@@ -160,11 +176,26 @@ final class SocialFeedControllerTest extends TestCase
         self::assertSame([[7, 31]], $likes->unlikeCalls);
     }
 
+    public function testFeedAndAuthorizationDependentNotFoundFragmentsAreNotCacheable(): void
+    {
+        $this->auth->login(7);
+        $view = new View(
+            dirname(__DIR__) . '/resources/views',
+            partialNavigation: new PartialNavigationRequest(new Request(server: ['HTTP_X_FLICKARY_NAVIGATION' => 'partial'])),
+        );
+        $controller = $this->controller(new SocialFeedPage([], 0, 1, 30), view: $view);
+
+        self::assertStringContainsString('data-cacheable="0"', $controller->index(new Request())->body());
+        $csrf = (new Csrf($this->session))->token();
+        self::assertStringContainsString('data-cacheable="0"', $controller->like(new Request(parsedBody: ['_token' => $csrf]), 'invalid')->body());
+    }
+
     private function controller(
         SocialFeedPage $page,
         int $following = 0,
         ?SocialFeedTmdbFake $tmdb = null,
         ?SocialActivityLikeStoreFake $likes = null,
+        ?View $view = null,
     ): SocialFeedController
     {
         $reader = new class($page) implements SocialFeedReader {
@@ -184,13 +215,13 @@ final class SocialFeedControllerTest extends TestCase
         };
 
         return new SocialFeedController(
-            new View(dirname(__DIR__) . '/resources/views'),
+            $view ?? new View(dirname(__DIR__) . '/resources/views'),
             $this->auth,
             new Csrf($this->session),
             $reader,
             $follows,
             $likes ?? new SocialActivityLikeStoreFake(),
-            $tmdb ?? new SocialFeedTmdbFake(),
+            new TmdbSnapshotImageService($tmdb ?? new SocialFeedTmdbFake()),
         );
     }
 
@@ -204,10 +235,12 @@ final class SocialFeedControllerTest extends TestCase
         ?bool $anime = false,
         int $likeCount = 0,
         bool $viewerLiked = false,
+        ?string $posterPath = '/poster.jpg',
+        ?string $avatarUrl = 'https://example.test/avatar.jpg',
     ): SocialActivity {
         return new SocialActivity(
-            $id, 20, 'actor.user', '<Actor>', 'https://example.test/avatar.jpg', 'tmdb', $type, 603,
-            $season, $episode, $title, $episodeTitle, '1999-03-31', '/poster.jpg', $anime,
+            $id, 20, 'actor.user', '<Actor>', $avatarUrl, 'tmdb', $type, 603,
+            $season, $episode, $title, $episodeTitle, '1999-03-31', $posterPath, $anime,
             '1999-05-21', '2026-11-16 12:00:00', $likeCount, $viewerLiked, 0,
         );
     }

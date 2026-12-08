@@ -166,7 +166,7 @@ final class ApplicationRoutesTest extends TestCase
         $authenticatedRequest = $this->request('GET', '/social');
         $authenticated = $this->router($authenticatedRequest, true)->dispatch($authenticatedRequest);
         self::assertSame(200, $authenticated->status());
-        self::assertStringContainsString('Seu Social ainda está vazio', $authenticated->body());
+        self::assertStringContainsString('Seu Social começa aqui', $authenticated->body());
         self::assertStringContainsString('href="/social" aria-current="page"', $authenticated->body());
         self::assertStringContainsString('bottom-nav__item is-active', $authenticated->body());
 
@@ -505,6 +505,8 @@ final class ApplicationRoutesTest extends TestCase
                 public function update(int$userId,string$displayName,?string$bio,bool$wasPrivate,bool$isPrivate,bool$shareWatchActivity):void{}
             },
         ];
+
+        $app['snapshot_images'] = new \App\Media\TmdbSnapshotImageService($app['tmdb']);
 
         return require dirname(__DIR__) . '/routes/web.php';
     }

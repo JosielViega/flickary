@@ -44,6 +44,7 @@ final class FollowRequestController
             'auth'=>$this->auth, 'csrf'=>$this->csrf,
             'requests'=>$this->requests->paginateIncoming($userId, $page === false ? 1 : (int) $page, self::PER_PAGE),
             'messages'=>$this->session->consumeFlash(),
+            'partialCacheable' => false,
         ]));
     }
 
@@ -97,6 +98,7 @@ final class FollowRequestController
         return Response::html($this->view->render('pages/404', [
             'title'=>'Solicitação não encontrada','path'=>'/perfil/solicitacoes',
             'currentRoute'=>'profile','auth'=>$this->auth,'csrf'=>$this->csrf,
+            'partialCacheable' => false,
         ]), 404);
     }
 }

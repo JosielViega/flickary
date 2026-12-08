@@ -14,6 +14,8 @@ use App\Core\View;
 use App\Integrations\Tmdb\TmdbCatalog;
 use App\Integrations\Tmdb\TmdbException;
 use App\Integrations\Tmdb\TmdbImageConfiguration;
+use App\Media\TmdbSnapshotImageService;
+use App\Navigation\PartialNavigationRequest;
 use App\Social\SocialActivity;
 use App\Social\SocialActivityAccess;
 use App\Social\SocialActivityComment;
@@ -64,7 +66,8 @@ final class SocialActivityControllerTest extends TestCase
         $reader = new SocialCommentFake($this->detail());
         $reader->page = new SocialActivityCommentPage([
             new SocialActivityComment(9, 31, 7, 'author', '<Author>', null, "Hello\n<script>alert(1)</script>", '2026-11-16 10:00:00'),
-        ], 1, 1, 30);
+            new SocialActivityComment(10, 31, 8, 'other.author', 'Other Author', null, 'Visible plain text', '2026-11-16 11:00:00'),
+        ], 2, 1, 30);
         $tmdb = new SocialCommentTmdbFake();
         $controller = $this->controller($reader, $tmdb)[0];
         $response = $controller->show(new Request(), '31');
@@ -72,6 +75,11 @@ final class SocialActivityControllerTest extends TestCase
         self::assertStringContainsString('&lt;script&gt;alert(1)&lt;/script&gt;', $response->body());
         self::assertStringNotContainsString('<script>alert(1)</script>', $response->body());
         self::assertStringContainsString('action="/social/comentarios/9/remover"', $response->body());
+        self::assertStringContainsString('href="/social/comentarios/10/reportar"', $response->body());
+        self::assertStringNotContainsString('action="/social/comentarios/10/remover"', $response->body());
+        self::assertStringContainsString('<details class="context-menu social-comment-actions">', $response->body());
+        self::assertStringContainsString('rows="3"', $response->body());
+        self::assertStringContainsString('placeholder="Escrever comentário..."', $response->body());
         self::assertSame(1, $tmdb->configurationCalls);
         self::assertSame(0, $tmdb->detailCalls);
     }
@@ -106,6 +114,7 @@ final class SocialActivityControllerTest extends TestCase
         $invalidBody = $controller->createComment(new Request(parsedBody: ['_token' => $csrf, 'body' => '']), '31');
         self::assertSame(422, $invalidBody->status());
         self::assertStringContainsString('aria-invalid="true"', $invalidBody->body());
+        self::assertStringContainsString('id="comment-error"', $invalidBody->body());
     }
 
     public function testDeletionUsesAllowlistedContextsAndHidesUnauthorized(): void
@@ -124,10 +133,26 @@ final class SocialActivityControllerTest extends TestCase
         self::assertSame('/social/atividades/31', $unsafe->headers()['Location']);
     }
 
+    public function testActivityAndOwnCommentsFragmentsAreNotCacheable(): void
+    {
+        $this->auth->login(7);
+        $view = new View(
+            dirname(__DIR__) . '/resources/views',
+            partialNavigation: new PartialNavigationRequest(new Request(server: ['HTTP_X_FLICKARY_NAVIGATION' => 'partial'])),
+        );
+        $reader = new SocialCommentFake($this->detail());
+        $controller = new SocialActivityController($view, $this->auth, new Csrf($this->session), $reader, $reader, new TmdbSnapshotImageService(new SocialCommentTmdbFake()));
+        $profile = new ProfileCommentsController($view, $this->auth, new Csrf($this->session), $reader);
+
+        self::assertStringContainsString('data-cacheable="0"', $controller->show(new Request(), '31')->body());
+        self::assertStringContainsString('data-cacheable="0"', $controller->show(new Request(), 'invalid')->body());
+        self::assertStringContainsString('data-cacheable="0"', $profile->index(new Request())->body());
+    }
+
     private function controller(?SocialCommentFake $fake = null, ?SocialCommentTmdbFake $tmdb = null): array
     {
         $fake ??= new SocialCommentFake($this->detail());
-        return [new SocialActivityController($this->view(), $this->auth, new Csrf($this->session), $fake, $fake, $tmdb ?? new SocialCommentTmdbFake()), $fake];
+        return [new SocialActivityController($this->view(), $this->auth, new Csrf($this->session), $fake, $fake, new TmdbSnapshotImageService($tmdb ?? new SocialCommentTmdbFake())), $fake];
     }
 
     private function view(): View { return new View(dirname(__DIR__) . '/resources/views'); }

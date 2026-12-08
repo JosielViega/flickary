@@ -199,11 +199,11 @@ $followRequests = new FollowRequestController(
 $userSearch = new UserSearchController($app['view'], $app['auth'], $app['csrf'], $app['public_profiles']);
 $socialFeed = new SocialFeedController(
     $app['view'], $app['auth'], $app['csrf'], $app['social_feed'], $app['user_follows'],
-    $app['social_activity_likes'], $app['tmdb'],
+    $app['social_activity_likes'], $app['snapshot_images'],
 );
 $socialActivity = new SocialActivityController(
     $app['view'], $app['auth'], $app['csrf'], $app['social_activity_comments'],
-    $app['social_activity_comments'], $app['tmdb'],
+    $app['social_activity_comments'], $app['snapshot_images'],
 );
 $profileComments = new ProfileCommentsController(
     $app['view'], $app['auth'], $app['csrf'], $app['social_activity_comments'],

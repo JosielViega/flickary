@@ -207,9 +207,13 @@ Não há anexos, rich text, auto-link, edição, remoção, grupos, polling ou r
 
 `GET /social` é privado e apresenta, em ordem cronológica de registro, somente eventos reais de `watch_history` compartilhados pelas pessoas que o usuário segue. O feed é uma projeção local desse event log, não uma segunda fonte de eventos: corrigir `watched_on` atualiza o card, apagar o Histórico remove a atividade e reassistidas continuam separadas. Agenda, Minha Lista, progresso, favoritos e avaliações nunca entram no feed.
 
+A Social Experience organiza cada publicação em autor, conteúdo poster-first e interações compactas. Filme, episódio e Anime preservam os snapshots locais e destinos reais; datas derivam de `watched_on`, enquanto a ordenação continua respeitando o registro do evento. O detalhe compartilha a mesma apresentação, posiciona o compositor antes da conversa e recolhe remoção e denúncia em disclosures acessíveis sem JavaScript.
+
 O compartilhamento nasce desativado e exige opt-in em `/perfil`. A ativação grava um cutoff; nenhum Histórico anterior é publicado retroativamente. O início do follow aprovado cria um segundo cutoff, de modo que novos followers também não recebem backlog. A visibilidade é exatamente `accepted follow AND sharing enabled AND event.created_at >= sharing_since AND event.created_at >= follow.created_at`. Requests pendentes de perfis privados não autorizam nada.
 
 Desativar a preferência oculta imediatamente todas as atividades, pois o feed não persiste cópias. Reativá-la cria um novo cutoff e não restaura eventos anteriores. A listagem usa SQL paginado e snapshots locais; pode consultar `/configuration` uma vez para pôsteres, mas permanece funcional quando o TMDB está offline.
+
+Fragments de `/social`, `/social/atividades/{id}`, `/perfil/comentarios`, `/usuarios` e `/perfil/solicitacoes` nunca entram no cache efêmero da navegação parcial. Assim, Back/Forward e visitas repetidas sempre revalidam follows, consentimento, bloqueios, mute e acesso no servidor; nenhuma informação social é gravada em storage persistente do navegador.
 
 Cada atividade visível pode receber uma curtida por usuário. A mesma regra do feed autoriza `POST /social/atividades/{id}/curtir`; a PK composta de `social_activity_likes` garante idempotência e o card traz contagem e estado pessoal sem N+1. A curtida não cria atividade, não altera `watch_history`, não gera notificação nem expõe lista de pessoas. Apagar o evento no Histórico remove suas curtidas por cascade.
 
