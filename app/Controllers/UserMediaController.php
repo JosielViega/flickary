@@ -15,6 +15,8 @@ use App\Integrations\Tmdb\TmdbAnimeClassifier;
 use App\Integrations\Tmdb\TmdbException;
 use App\Integrations\Tmdb\TmdbMediaId;
 use App\Media\TmdbSnapshotImageService;
+use App\Media\MediaReleasePolicy;
+use App\Media\MediaReleaseState;
 use App\Media\UserMediaStatus;
 use App\Media\UserMediaStore;
 use App\Personal\PersonalEmptyDiscoveryService;
@@ -34,6 +36,7 @@ final class UserMediaController
         ?TmdbAnimeClassifier $animeClassifier = null,
         ?TmdbSnapshotImageService $images = null,
         private readonly ?PersonalEmptyDiscoveryService $emptyDiscovery = null,
+        private readonly ?MediaReleasePolicy $releasePolicy = null,
     ) {
         $this->animeClassifier = $animeClassifier ?? new TmdbAnimeClassifier();
         $this->images = $images ?? new TmdbSnapshotImageService($tmdb);
@@ -90,7 +93,7 @@ final class UserMediaController
             return Response::redirect('/login', 303);
         }
         $id = TmdbMediaId::parse($rawId);
-        if ($id === null) {
+        if ($id === null || !in_array($type, ['movie', 'series'], true)) {
             return Response::html('Título não encontrado.', 404);
         }
         if (!$this->csrf->verify($request->input('_token'))) {
@@ -102,20 +105,30 @@ final class UserMediaController
         }
 
         $existing = $this->media->findForUser($userId, 'tmdb', $type, $id);
+        $details = null;
+        if ($existing === null || $status !== UserMediaStatus::PLANNED) {
+            try {
+                $details = $type === 'movie' ? $this->tmdb->movieDetails($id) : $this->tmdb->seriesDetails($id);
+            } catch (TmdbException) {
+                $this->session->flash('error', 'Não foi possível validar este título agora. Tente novamente mais tarde.');
+                return Response::redirect($this->detailsPath($type, $id), 303);
+            }
+            if ($details->adult === true) {
+                return Response::html('Título não encontrado.', 404);
+            }
+            if (
+                $status !== UserMediaStatus::PLANNED
+                && ($this->releasePolicy ?? new MediaReleasePolicy())->details($details) !== MediaReleaseState::Released
+            ) {
+                $this->session->flash('error', 'Este status fica disponível após a estreia confirmada.');
+                return Response::redirect($this->detailsPath($type, $id), 303);
+            }
+        }
+
         if ($existing !== null) {
             $this->media->updateStatus($userId, 'tmdb', $type, $id, $status);
             $this->session->flash('success', 'Status atualizado.');
             return Response::redirect($this->detailsPath($type, $id), 303);
-        }
-
-        try {
-            $details = $type === 'movie' ? $this->tmdb->movieDetails($id) : $this->tmdb->seriesDetails($id);
-        } catch (TmdbException) {
-            $this->session->flash('error', 'Não foi possível adicionar este título agora. Tente novamente mais tarde.');
-            return Response::redirect($this->detailsPath($type, $id), 303);
-        }
-        if ($details->adult === true) {
-            return Response::html('Título não encontrado.', 404);
         }
 
         $created = $this->media->create($userId, $details, $status, $this->animeClassifier->details($details));

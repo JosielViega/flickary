@@ -22,6 +22,9 @@ use App\Media\UserMediaStatus;
 use App\Media\UserMediaStore;
 use App\Media\UserSeriesProgressStore;
 use App\History\WatchHistoryRequestKey;
+use App\History\WatchHistoryStore;
+use App\Media\MediaReleasePolicy;
+use App\Media\MediaReleaseState;
 use App\Schedule\ScheduleStore;
 use App\Preferences\UserMediaPreferenceStore;
 use App\Discovery\MediaCompanionShelfService;
@@ -43,6 +46,8 @@ final class MediaDetailsController
         ?TmdbAnimeClassifier $animeClassifier = null,
         private readonly ?PublicUrl $publicUrl = null,
         private readonly ?MediaCompanionShelfService $companions = null,
+        private readonly ?WatchHistoryStore $history = null,
+        private readonly ?MediaReleasePolicy $releasePolicy = null,
     ) {
         $this->animeClassifier = $animeClassifier ?? new TmdbAnimeClassifier();
     }
@@ -76,6 +81,8 @@ final class MediaDetailsController
             return $this->error(404, 'Título não encontrado', 'Essa história ainda não está aqui.');
         }
 
+        $releaseState = ($this->releasePolicy ?? new MediaReleasePolicy())->details($details);
+
         $isAnime = $this->animeClassifier->details($details);
         $companionItems = $this->companions?->forDetails($details, $isAnime) ?? [];
         [$posterUrl, $backdropUrl, $seasonPosterUrls, $companionPosterUrls] = $this->imageData($details, $companionItems);
@@ -104,6 +111,9 @@ final class MediaDetailsController
         $userPreference = $userId === null || $this->preferences === null
             ? null
             : $this->preferences->findForUser($userId, 'tmdb', $type, $id);
+        $historySummary = $userId !== null && $type === 'movie' && $this->history !== null
+            ? $this->history->movieSummaryForUser($userId, 'tmdb', $id)
+            : null;
 
         return $this->render([
             'title' => $details->title . ' — Flickary',
@@ -116,9 +126,11 @@ final class MediaDetailsController
             'statusOptions' => UserMediaStatus::options(),
             'messages' => $this->session?->consumeFlash() ?? [],
             'progressCounts' => $progressCounts,
-            'historyRequestKey' => $userId !== null && $type === 'movie'
+            'historyRequestKey' => $userId !== null && $type === 'movie' && $releaseState === MediaReleaseState::Released
                 ? WatchHistoryRequestKey::generate()
                 : null,
+            'historySummary' => $historySummary,
+            'releaseState' => $releaseState->value,
             'today' => date('Y-m-d'),
             'scheduleItem' => $scheduleItem,
             'userPreference' => $userPreference,
@@ -133,6 +145,7 @@ final class MediaDetailsController
                 'url' => $pageMeta->canonicalUrl,
             ],
             'hasShareActions' => $pageMeta !== null,
+            'partialCacheable' => false,
         ]);
     }
 
@@ -209,6 +222,8 @@ final class MediaDetailsController
             'messages' => $this->session?->consumeFlash() ?? [],
             'progressCounts' => [],
             'historyRequestKey' => null,
+            'historySummary' => null,
+            'releaseState' => MediaReleaseState::Unknown->value,
             'today' => date('Y-m-d'),
             'scheduleItem' => null,
             'userPreference' => null,
@@ -219,6 +234,7 @@ final class MediaDetailsController
             'seasonPosterUrls' => [],
             'companionItems' => [],
             'companionPosterUrls' => [],
+            'partialCacheable' => false,
         ], $status);
     }
 

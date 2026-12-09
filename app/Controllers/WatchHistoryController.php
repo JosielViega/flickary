@@ -23,6 +23,8 @@ use App\Integrations\Tmdb\TmdbException;
 use App\Integrations\Tmdb\TmdbMediaId;
 use App\Integrations\Tmdb\TmdbSeasonNumber;
 use App\Media\TmdbSnapshotImageService;
+use App\Media\MediaReleasePolicy;
+use App\Media\MediaReleaseState;
 use App\Personal\PersonalEmptyDiscoveryService;
 
 final class WatchHistoryController
@@ -40,6 +42,7 @@ final class WatchHistoryController
         ?TmdbAnimeClassifier $animeClassifier = null,
         ?TmdbSnapshotImageService $images = null,
         private readonly ?PersonalEmptyDiscoveryService $emptyDiscovery = null,
+        private readonly ?MediaReleasePolicy $releasePolicy = null,
     ) {
         $this->animeClassifier = $animeClassifier ?? new TmdbAnimeClassifier();
         $this->images = $images ?? new TmdbSnapshotImageService($tmdb);
@@ -118,6 +121,14 @@ final class WatchHistoryController
         if ($details->adult === true) {
             return Response::html('Filme não encontrado.', 404);
         }
+        $releasePolicy = $this->releasePolicy ?? new MediaReleasePolicy();
+        if (
+            $releasePolicy->details($details) !== MediaReleaseState::Released
+            || !$releasePolicy->isWatchDateAllowed($details->releaseDate, $watchedOn)
+        ) {
+            $this->session->flash('error', 'O histórico fica disponível após a estreia confirmada.');
+            return Response::redirect('/filmes/' . $movieId, 303);
+        }
 
         $created = $this->history->createMovie($userId, WatchHistoryEvent::movie(
             $details->sourceId,
@@ -179,6 +190,14 @@ final class WatchHistoryController
         if ($series->adult === true) {
             return Response::html('Episódio não encontrado.', 404);
         }
+        $releasePolicy = $this->releasePolicy ?? new MediaReleasePolicy();
+        if (
+            $releasePolicy->episode($episode) !== MediaReleaseState::Released
+            || !$releasePolicy->isWatchDateAllowed($episode->airDate, $watchedOn)
+        ) {
+            $this->session->flash('error', 'O histórico deste episódio fica disponível após a exibição confirmada.');
+            return Response::redirect($this->seasonPath($seriesId, $seasonNumber), 303);
+        }
 
         $created = $this->history->createEpisode($userId, WatchHistoryEvent::episode(
             $series->sourceId,
@@ -210,7 +229,8 @@ final class WatchHistoryController
         }
 
         $id = WatchHistoryId::parse($rawId);
-        if ($id === null || $this->history->findForUser($userId, $id) === null) {
+        $entry = $id === null ? null : $this->history->findForUser($userId, $id);
+        if ($id === null || $entry === null) {
             return Response::html('Registro não encontrado.', 404);
         }
         if (!$this->csrf->verify($request->input('_token'))) {
@@ -220,6 +240,9 @@ final class WatchHistoryController
         $watchedOn = WatchHistoryDate::parse($request->input('watched_on'));
         if ($watchedOn === null) {
             return Response::html('Data inválida.', 422);
+        }
+        if (!(($this->releasePolicy ?? new MediaReleasePolicy())->isWatchDateAllowed($entry->contentDate, $watchedOn))) {
+            return Response::html('A visualização não pode ser anterior ao lançamento.', 422);
         }
 
         $this->history->updateDate($userId, $id, $watchedOn);

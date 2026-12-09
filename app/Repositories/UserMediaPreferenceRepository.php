@@ -83,6 +83,17 @@ final class UserMediaPreferenceRepository implements UserMediaPreferenceStore
         return $statement->rowCount() > 0;
     }
 
+    public function setFavorite(int $userId, string $source, string $mediaType, int $sourceId, bool $favorite): bool
+    {
+        return $this->updateField($userId, $source, $mediaType, $sourceId, 'is_favorite', (int) $favorite);
+    }
+
+    public function setRating(int $userId, string $source, string $mediaType, int $sourceId, ?int $rating): bool
+    {
+        PersonalRating::parse($rating);
+        return $this->updateField($userId, $source, $mediaType, $sourceId, 'rating', $rating);
+    }
+
     public function delete(int $userId, string $source, string $mediaType, int $sourceId): bool
     {
         $statement = $this->database->connection()->prepare(
@@ -156,6 +167,24 @@ final class UserMediaPreferenceRepository implements UserMediaPreferenceStore
         );
         $statement->execute(['user_id' => $userId]);
         return (int) $statement->fetchColumn();
+    }
+
+    private function updateField(int $userId, string $source, string $mediaType, int $sourceId, string $field, int|null $value): bool
+    {
+        if (!in_array($field, ['is_favorite', 'rating'], true)) {
+            throw new \InvalidArgumentException('Invalid preference field.');
+        }
+        $statement = $this->database->connection()->prepare(
+            'UPDATE user_media_preferences SET ' . $field . '=:value '
+            . 'WHERE user_id=:user_id AND source=:source AND media_type=:media_type AND source_id=:source_id',
+        );
+        $statement->bindValue(':value', $value, $value === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
+        $statement->bindValue(':user_id', $userId, PDO::PARAM_INT);
+        $statement->bindValue(':source', $source, PDO::PARAM_STR);
+        $statement->bindValue(':media_type', $mediaType, PDO::PARAM_STR);
+        $statement->bindValue(':source_id', $sourceId, PDO::PARAM_INT);
+        $statement->execute();
+        return $statement->rowCount() > 0 || $this->findForUser($userId, $source, $mediaType, $sourceId) !== null;
     }
 
     /** @param array<string,mixed> $row */

@@ -44,6 +44,9 @@ final class UserMediaPreferenceRepositoryDatabaseTest extends TestCase
         $this->preferences->create($user,$this->draft(3,'movie',false,10,false,'Rated Movie'));
         $this->preferences->create($user,$this->draft(4,'series',true,null,null,'Unknown'));
         self::assertTrue($this->preferences->update($user,'tmdb','movie',1,false,9));$updated=$this->preferences->findForUser($user,'tmdb','movie',1);self::assertSame('Anime Movie',$updated?->title);self::assertTrue($updated?->isAnime);self::assertFalse($updated?->isFavorite);self::assertSame(9,$updated?->rating);
+        self::assertTrue($this->preferences->setFavorite($user,'tmdb','movie',1,true));$updated=$this->preferences->findForUser($user,'tmdb','movie',1);self::assertTrue($updated?->isFavorite);self::assertSame(9,$updated?->rating);
+        self::assertTrue($this->preferences->setRating($user,'tmdb','movie',1,6));$updated=$this->preferences->findForUser($user,'tmdb','movie',1);self::assertTrue($updated?->isFavorite);self::assertSame(6,$updated?->rating);
+        self::assertTrue($this->preferences->setFavorite($user,'tmdb','movie',1,false));self::assertSame(6,$this->preferences->findForUser($user,'tmdb','movie',1)?->rating);
         self::assertSame(2,$this->preferences->countFavorites($user));self::assertSame(2,$this->preferences->countRated($user));
         self::assertSame([2],array_map(fn($i)=>$i->sourceId,$this->preferences->paginateFavorites($user,null,true,1,24)->items));
         self::assertEqualsCanonicalizing([1],array_map(fn($i)=>$i->sourceId,$this->preferences->paginateRated($user,null,true,1,24)->items));

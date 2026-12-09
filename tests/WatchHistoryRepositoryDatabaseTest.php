@@ -111,6 +111,10 @@ final class WatchHistoryRepositoryDatabaseTest extends TestCase
         $movies = $this->history->paginateForUser($owner, 'movie', 1, 30);
         self::assertCount(2, $movies->items);
         self::assertGreaterThan($movies->items[1]->id, $movies->items[0]->id);
+        $summary = $this->history->movieSummaryForUser($owner, 'tmdb', 603);
+        self::assertSame(2, $summary->count);
+        self::assertSame('2026-09-10', $summary->lastWatchedOn);
+        self::assertSame(0, $this->history->movieSummaryForUser($other, 'tmdb', 603)->count);
 
         $id = $movies->items[0]->id;
         self::assertNull($this->history->findForUser($other, $id));
@@ -121,6 +125,7 @@ final class WatchHistoryRepositoryDatabaseTest extends TestCase
         self::assertFalse($this->history->delete($other, $id));
         self::assertTrue($this->history->delete($owner, $id));
         self::assertSame(2, $this->history->countForUser($owner));
+        self::assertSame(1, $this->history->movieSummaryForUser($owner, 'tmdb', 603)->count);
     }
 
     public function testHistoryIsIndependentAndUserDeletionCascades(): void

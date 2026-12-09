@@ -25,4 +25,6 @@ interface WatchHistoryStore
     ): WatchHistoryPage;
 
     public function countForUser(int $userId): int;
+
+    public function movieSummaryForUser(int $userId, string $source, int $sourceId): WatchHistoryMediaSummary;
 }

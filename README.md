@@ -8,6 +8,14 @@ Seu conceito central é **Passado · Presente · Futuro**: registrar o que já f
 
 O projeto está em desenvolvimento inicial. A aplicação atual possui contas, login com Google e Facebook, perfil próprio, busca e detalhes públicos no TMDB, descoberta pública de Anime, Minha Lista privada, temporadas navegáveis, progresso de episódios, histórico real de visualização, Agenda pessoal, Favoritos, avaliações, Estatísticas pessoais, perfis públicos, seguidores privados com aprovação, Feed Social opt-in com curtidas e comentários, notificações internas, mensagens privadas 1:1, bloqueio/silenciamento, denúncias privadas com fila administrativa e compartilhamento público com prévias sociais.
 
+## Interações e disponibilidade de mídia
+
+Detalhes de filmes e séries usam uma barra compacta e action sheets responsivos para Minha Lista, avaliação visual de 1 a 10, histórico, Agenda e compartilhamento. Favorito e nota são preferências independentes: cada gravação altera somente seu próprio campo, inclusive sob envios repetidos. Filmes já assistidos exibem quantidade, última visualização e permitem reassistidas; episódios lançados oferecem progresso direto e a temporada em lote ignora episódios futuros ou sem data confirmada.
+
+A política compartilhada de lançamentos considera hoje como disponível, datas futuras como `upcoming` e datas ausentes ou inválidas como `unknown`. Séries com estado confiável de estreia podem permanecer disponíveis mesmo em produção. O backend impede nota, histórico, progresso e estados que impliquem consumo antes da estreia; planejar, favoritar, agendar, compartilhar e remover dados existentes continuam permitidos. Correções e remoções de dados legados permanecem locais quando seguro.
+
+As páginas de detalhes e temporadas variam com estado pessoal e, por isso, nunca entram no cache curto de fragments. A navegação parcial continua ativa, os action sheets usam listeners delegados sem duplicação e formulários HTML completos permanecem disponíveis sem JavaScript. A prateleira Em breve filtra filmes futuros, adultos, duplicatas, datas antigas e datas desconhecidas antes do limite, ordenando por data e ID; relançamentos antigos não são inferidos sem uma data futura confiável do provedor.
+
 ## Stack
 
 - PHP 8.2 ou superior;

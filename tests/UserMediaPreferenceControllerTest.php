@@ -62,12 +62,13 @@ final class UserMediaPreferenceControllerTest extends TestCase
         self::assertFalse($store->created?->isFavorite);self::assertSame(10,$store->created?->rating);self::assertFalse($store->created?->isAnime);
     }
 
-    public function testExistingPreferenceUpdatesAndClearsLocallyWithoutChangingSnapshot(): void
+    public function testExistingPreferenceValidatesRatingAndClearsLocallyWithoutChangingSnapshot(): void
     {
         [$controller,$store,$catalog,$csrf]=$this->fixture();
-        $store->existing=$this->preference(false,8,'Frozen title');$catalog->fail=true;
+        $store->existing=$this->preference(false,8,'Frozen title');
         $controller->save(new Request(parsedBody:['_token'=>$csrf->token(),'favorite'=>'1','rating'=>'10']),'603','movie');
-        self::assertSame([], $catalog->calls);self::assertSame([true,10],$store->updated);self::assertSame('Frozen title',$store->existing->title);
+        self::assertSame([['movie',603]], $catalog->calls);self::assertSame([true,10],$store->updated);self::assertSame('Frozen title',$store->existing->title);
+        $catalog->calls=[];
         $controller->save(new Request(parsedBody:['_token'=>$csrf->token(),'rating'=>'']),'603','movie');
         self::assertTrue($store->deleted);self::assertSame([], $catalog->calls);
     }
@@ -83,6 +84,20 @@ final class UserMediaPreferenceControllerTest extends TestCase
         $catalog->exception=new TmdbException('transport');
         self::assertSame(303,$controller->save(new Request(parsedBody:['_token'=>$csrf->token(),'favorite'=>'1']),'603','movie')->status());
         self::assertNull($store->created);
+    }
+
+    public function testFutureTitleFavoriteIsIndependentAndRatingIsBlocked(): void
+    {
+        [$controller,$store,$catalog,$csrf]=$this->fixture();
+        $catalog->details=$this->details('movie',false,false,'2999-01-01');
+        $store->existing=$this->preference(false,8);
+        $controller->save(new Request(parsedBody:['_token'=>$csrf->token(),'intent'=>'favorite','favorite'=>'1']),'603','movie');
+        self::assertContains(['favorite'],$store->calls);
+        self::assertSame([], $catalog->calls);
+        $store->calls=[];
+        $controller->save(new Request(parsedBody:['_token'=>$csrf->token(),'intent'=>'rating','rating'=>'9']),'603','movie');
+        self::assertNotContains(['rating'],$store->calls);
+        self::assertSame([['movie',603]],$catalog->calls);
     }
 
     public function testPrivateIndexesApplyLocalFiltersAndSurviveImageConfigurationFailure(): void
@@ -115,9 +130,9 @@ final class UserMediaPreferenceControllerTest extends TestCase
         $view=new View(dirname(__DIR__).'/resources/views',partialNavigation:new PartialNavigationRequest($request));
         return [new UserMediaPreferenceController($view,$auth,$csrf,$session,$store,$catalog),$store,$catalog,$csrf];
     }
-    private function details(string$type,bool$anime=false,bool$adult=false):TmdbMediaDetails
+    private function details(string$type,bool$anime=false,bool$adult=false,?string$releaseDate='2025-01-01'):TmdbMediaDetails
     {
-        $id=$type==='movie'?1311031:1396;return new TmdbMediaDetails('tmdb',$type,$id,'Server title','Original',null,null,'2025-01-01',2025,'/server.jpg',null,$anime?[['id'=>16,'name'=>'Animation']]:[['id'=>18,'name'=>'Drama']],8.0,10,null,$anime?'ja':'en',$adult,null,null,null,null,null,null);
+        $id=$type==='movie'?1311031:1396;return new TmdbMediaDetails('tmdb',$type,$id,'Server title','Original',null,null,$releaseDate,$releaseDate===null?null:(int)substr($releaseDate,0,4),'/server.jpg',null,$anime?[['id'=>16,'name'=>'Animation']]:[['id'=>18,'name'=>'Drama']],8.0,10,null,$anime?'ja':'en',$adult,null,null,null,null,null,null);
     }
     private function preference(bool$favorite,?int$rating,string$title='Title',?bool$anime=false):UserMediaPreference{return new UserMediaPreference(1,7,'tmdb','movie',603,$title,'Original','1999-03-31','/poster.jpg',$anime,$favorite,$rating,'2026-01-01','2026-01-01');}
 }
@@ -128,6 +143,8 @@ final class PreferenceMemoryStore implements UserMediaPreferenceStore
     public function findForUser(int$u,string$s,string$t,int$i):?UserMediaPreference{$this->calls[]=['find'];return$this->existing;}
     public function create(int$u,UserMediaPreferenceDraft$d):bool{$this->createdUser=$u;$this->created=$d;$this->calls[]=['create'];return$this->createResult;}
     public function update(int$u,string$s,string$t,int$i,bool$f,?int$r):bool{$this->updated=[$f,$r];$this->calls[]=['update'];return true;}
+    public function setFavorite(int$u,string$s,string$t,int$i,bool$f):bool{$this->updated=[$f,$this->existing?->rating];$this->calls[]=['favorite'];return true;}
+    public function setRating(int$u,string$s,string$t,int$i,?int$r):bool{$this->updated=[$this->existing?->favorite??false,$r];$this->calls[]=['rating'];return true;}
     public function delete(int$u,string$s,string$t,int$i):bool{$this->deleted=true;$this->calls[]=['delete'];return true;}
     public function paginateFavorites(int$u,?string$t,bool$a,int$p,int$pp):UserMediaPreferencePage{$this->lastAnimeOnly=$a;return$this->page??new UserMediaPreferencePage([],0,$p,$pp);}
     public function paginateRated(int$u,?string$t,bool$a,int$p,int$pp):UserMediaPreferencePage{$this->lastAnimeOnly=$a;return$this->page??new UserMediaPreferencePage([],0,$p,$pp);}

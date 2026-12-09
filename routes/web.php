@@ -127,6 +127,8 @@ $mediaDetails = new MediaDetailsController(
     $app['media_preferences'],
     publicUrl: $app['public_url'],
     companions: $app['media_companions'] ?? null,
+    history: $app['watch_history'],
+    releasePolicy: $app['media_release_policy'] ?? null,
 );
 $userMedia = new UserMediaController(
     $app['view'],
@@ -138,6 +140,7 @@ $userMedia = new UserMediaController(
     null,
     $app['snapshot_images'] ?? null,
     $app['personal_empty_discovery'] ?? null,
+    $app['media_release_policy'] ?? null,
 );
 $mediaPreferences = new UserMediaPreferenceController(
     $app['view'],
@@ -149,6 +152,7 @@ $mediaPreferences = new UserMediaPreferenceController(
     null,
     $app['snapshot_images'] ?? null,
     $app['personal_empty_discovery'] ?? null,
+    $app['media_release_policy'] ?? null,
 );
 $season = new SeriesSeasonController(
     $app['view'],
@@ -159,6 +163,7 @@ $season = new SeriesSeasonController(
     $app['user_media'],
     $app['series_progress'],
     $app['user_schedule'],
+    $app['media_release_policy'] ?? null,
 );
 $history = new WatchHistoryController(
     $app['view'],
@@ -170,6 +175,7 @@ $history = new WatchHistoryController(
     null,
     $app['snapshot_images'] ?? null,
     $app['personal_empty_discovery'] ?? null,
+    $app['media_release_policy'] ?? null,
 );
 $schedule = new UserScheduleController(
     $app['view'], $app['auth'], $app['csrf'], $app['session'], $app['user_schedule'], $app['tmdb'],

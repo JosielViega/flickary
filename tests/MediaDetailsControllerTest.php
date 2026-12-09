@@ -77,12 +77,15 @@ final class MediaDetailsControllerTest extends TestCase
 
         $body = $controller->movie('603')->body();
 
-        self::assertStringContainsString('<details class="media-action">', $body);
+        self::assertStringContainsString('<dialog class="media-action-sheet"', $body);
+        self::assertStringContainsString('data-action-sheet-open="list-sheet"', $body);
         self::assertStringContainsString('action="/filmes/603/lista"', $body);
         self::assertStringContainsString('action="/filmes/603/preferencias"', $body);
         self::assertStringContainsString('action="/filmes/603/agenda"', $body);
         self::assertStringContainsString('action="/filmes/603/historico"', $body);
         self::assertStringContainsString('name="_token"', $body);
+        self::assertStringNotContainsString('<select', $body);
+        self::assertStringContainsString('class="rating-stars"', $body);
     }
 
     public function testAnimeMovieAndSeriesShowClassificationWithoutAdditionalRequests(): void

@@ -1,5 +1,12 @@
 # Changelog
 
+## Etapa 39A — Media Interactions & Release Integrity
+
+- Detalhes de mídia ganharam hero mais compacto, sinopse progressiva, action sheets responsivos, fallback sem JavaScript e avaliação visual de 1 a 10 com assets `v39a.0`.
+- Favoritos e notas agora são persistidos independentemente; filmes exibem histórico resumido e reassistidas, enquanto episódios lançados recebem ação direta e temporadas ignoram itens futuros ou sem data.
+- Uma política central de disponibilidade protege Minha Lista, avaliações, histórico e progresso no backend, preservando remoções e correções legadas.
+- Em breve agora filtra antes do limite, remove duplicatas, adultos, datas antigas/ausentes e ordena somente filmes futuros; detalhes pessoais continuam fora do cache de fragments.
+
 ## Etapa 38 — Communication Experience
 
 - Mensagens ganhou inbox compacto, previews e badges não lidos, conversas com agrupamento temporal, balões modernos, paginação bidirecional e compositor reduzido.

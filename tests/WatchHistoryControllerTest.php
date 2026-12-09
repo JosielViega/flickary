@@ -118,6 +118,18 @@ final class WatchHistoryControllerTest extends TestCase
         self::assertSame([], $store->entries);
     }
 
+    public function testFutureMovieAndEpisodeCannotCreateHistory(): void
+    {
+        [$controller, $store, $catalog, $csrf] = $this->fixture();
+        $catalog->releaseDate = '2999-01-01';
+        $catalog->episodeAirDate = '2999-01-01';
+        $valid = ['_token' => $csrf->token(), 'watched_on' => date('Y-m-d'), 'request_key' => str_repeat('9', 32)];
+        self::assertSame(303, $controller->createMovie(new Request(parsedBody: $valid), '603')->status());
+        $valid['request_key'] = str_repeat('0', 32);
+        self::assertSame(303, $controller->createEpisode(new Request(parsedBody: $valid), '1396', '1', '1')->status());
+        self::assertSame([], $store->entries);
+    }
+
     public function testIndexIsOfflineUsefulFiltersPaginatesAndEscapesSnapshots(): void
     {
         [$controller, $store, $catalog] = $this->fixture();
@@ -180,6 +192,7 @@ final class MemoryWatchHistoryStore implements WatchHistoryStore
     public function delete(int $userId, int $id): bool { foreach ($this->entries as $key => $entry) { if ($entry->id === $id && $entry->userId === $userId) { unset($this->entries[$key]); $this->entries = array_values($this->entries); return true; } } return false; }
     public function paginateForUser(int $userId, ?string $entryType, int $page, int $perPage, bool $animeOnly = false): WatchHistoryPage { $this->lastFilter=$entryType;$this->lastPerPage=$perPage;$items=array_values(array_filter($this->entries,fn($e)=>$e->userId===$userId&&($entryType===null||$e->entryType===$entryType)&&(!$animeOnly||$e->isAnime===true)));return new WatchHistoryPage($items,count($items),$page,$perPage); }
     public function countForUser(int $userId): int { return count(array_filter($this->entries, fn($e) => $e->userId === $userId)); }
+    public function movieSummaryForUser(int $userId,string $source,int $sourceId): \App\History\WatchHistoryMediaSummary { $items=array_filter($this->entries,fn($e)=>$e->userId===$userId&&$e->source===$source&&$e->sourceId===$sourceId&&$e->entryType==='movie');$dates=array_map(fn($e)=>$e->watchedOn,$items);return new \App\History\WatchHistoryMediaSummary(count($items),$dates===[]?null:max($dates)); }
     private function create(int $userId, WatchHistoryEvent $event): bool { foreach ($this->entries as $entry) { if ($entry->userId === $userId && $entry->createdAt === $event->requestKey) return false; } $id=count($this->entries)+1;$this->entries[]=new WatchHistoryEntry($id,$userId,$event->source,$event->entryType,$event->sourceId,$event->seasonNumber,$event->episodeNumber,$event->title,$event->originalTitle,$event->episodeTitle,$event->contentDate,$event->posterPath,$event->durationMinutes,$event->watchedOn,$event->requestKey,$event->requestKey,$event->isAnime);return true; }
 }
 
@@ -191,15 +204,17 @@ final class WatchHistoryCatalog implements TmdbCatalog
     public ?int $movieRuntime = 136;
     public ?int $episodeRuntime = 58;
     public bool $anime = false;
+    public string $releaseDate = '1999-03-31';
+    public string $episodeAirDate = '2008-01-20';
     public function configured(): bool { return true; }
     public function movieDetails(int $id): TmdbMediaDetails { $this->calls[]=['movie',$id];$this->guard();return $this->details('movie',$id); }
     public function seriesDetails(int $id): TmdbMediaDetails { $this->calls[]=['series',$id];$this->guard();return $this->details('series',$id); }
-    public function seasonDetails(int $seriesId, int $seasonNumber): TmdbSeasonDetails { $this->calls[]=['season',$seriesId,$seasonNumber];$this->guard();return new TmdbSeasonDetails('tmdb',$seriesId,1,$seasonNumber,'Temporada 1','Resumo','2008-01-20',null,[new TmdbEpisode(1,$seasonNumber,1,'Piloto','Resumo','2008-01-20',$this->episodeRuntime,null)]); }
+    public function seasonDetails(int $seriesId, int $seasonNumber): TmdbSeasonDetails { $this->calls[]=['season',$seriesId,$seasonNumber];$this->guard();return new TmdbSeasonDetails('tmdb',$seriesId,1,$seasonNumber,'Temporada 1','Resumo','2008-01-20',null,[new TmdbEpisode(1,$seasonNumber,1,'Piloto','Resumo',$this->episodeAirDate,$this->episodeRuntime,null)]); }
     public function configuration(): TmdbImageConfiguration { $this->calls[]=['configuration'];$this->guard();return new TmdbImageConfiguration('https://image.tmdb.org/t/p/',['w500'],['w1280']); }
     public function searchMovies(string $query, int $page = 1): array { return []; }
     public function searchSeries(string $query, int $page = 1): array { return []; }
     public function discoverAnimeMovies(int $page = 1): array { return []; }
     public function discoverAnimeSeries(int $page = 1): array { return []; }
     private function guard(): void { if ($this->fail) throw new TmdbException('transport'); }
-    private function details(string $type, int $id): TmdbMediaDetails { $movie=$type==='movie';return new TmdbMediaDetails('tmdb',$type,$id,$movie?'Matrix':'Breaking Bad',$movie?'The Matrix':'Breaking Bad Original',null,'Resumo',$movie?'1999-03-31':'2008-01-20',$movie?1999:2008,$movie?'/matrix.jpg':'/breaking-bad.jpg',null,$this->anime?[['id'=>16,'name'=>'Animation']]:[],8.0,1,null,$this->anime?'ja':'en',$this->adult,null,$movie?$this->movieRuntime:null,$movie?null:5,$movie?null:62,null,null); }
+    private function details(string $type, int $id): TmdbMediaDetails { $movie=$type==='movie';$date=$movie?$this->releaseDate:'2008-01-20';return new TmdbMediaDetails('tmdb',$type,$id,$movie?'Matrix':'Breaking Bad',$movie?'The Matrix':'Breaking Bad Original',null,'Resumo',$date,(int)substr($date,0,4),$movie?'/matrix.jpg':'/breaking-bad.jpg',null,$this->anime?[['id'=>16,'name'=>'Animation']]:[],8.0,1,null,$this->anime?'ja':'en',$this->adult,null,$movie?$this->movieRuntime:null,$movie?null:5,$movie?null:62,null,null); }
 }

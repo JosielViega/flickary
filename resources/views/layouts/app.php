@@ -49,7 +49,7 @@ $messageUnreadLabel = $messageUnreadCount === 1 ? '1 não lida' : $messageUnread
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/assets/css/app.css?v=38.0">
+    <link rel="stylesheet" href="/assets/css/app.css?v=39a.0">
 </head>
 <body>
     <div class="navigation-progress" aria-hidden="true"><span></span></div>
@@ -82,6 +82,11 @@ $messageUnreadLabel = $messageUnreadCount === 1 ? '1 não lida' : $messageUnread
         <symbol id="icon-heart" viewBox="0 0 24 24"><path d="M20.8 4.7a5.5 5.5 0 0 0-7.8 0L12 5.8l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.5a5.5 5.5 0 0 0 0-7.8Z"/></symbol>
         <symbol id="icon-comment" viewBox="0 0 24 24"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4Z"/></symbol>
         <symbol id="icon-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+        <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+        <symbol id="icon-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7z"/></symbol>
+        <symbol id="icon-star" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z"/></symbol>
+        <symbol id="icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+        <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
     </svg>
 
     <div class="app-shell">
@@ -217,7 +222,8 @@ $messageUnreadLabel = $messageUnreadCount === 1 ? '1 não lida' : $messageUnread
             <?php endif; ?>
         </nav>
     </div>
-    <script src="/assets/js/share.js?v=38.0" defer></script>
-    <script src="/assets/js/app-navigation.js?v=38.0" defer></script>
+    <script src="/assets/js/share.js?v=39a.0" defer></script>
+    <script src="/assets/js/media-actions.js?v=39a.0" defer></script>
+    <script src="/assets/js/app-navigation.js?v=39a.0" defer></script>
 </body>
 </html>

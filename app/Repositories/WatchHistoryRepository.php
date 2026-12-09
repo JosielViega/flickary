@@ -9,6 +9,7 @@ use App\History\WatchHistoryDate;
 use App\History\WatchHistoryEntry;
 use App\History\WatchHistoryEvent;
 use App\History\WatchHistoryPage;
+use App\History\WatchHistoryMediaSummary;
 use App\History\WatchHistoryStore;
 use App\History\WatchHistoryDurationStore;
 use PDO;
@@ -136,6 +137,20 @@ final class WatchHistoryRepository implements WatchHistoryStore, WatchHistoryDur
         $statement->execute(['user_id' => $userId]);
 
         return (int) $statement->fetchColumn();
+    }
+
+    public function movieSummaryForUser(int $userId, string $source, int $sourceId): WatchHistoryMediaSummary
+    {
+        $statement = $this->database->connection()->prepare(
+            "SELECT COUNT(*) AS total, MAX(watched_on) AS last_watched_on FROM watch_history "
+            . "WHERE user_id=:user_id AND source=:source AND entry_type='movie' AND source_id=:source_id",
+        );
+        $statement->execute(['user_id' => $userId, 'source' => $source, 'source_id' => $sourceId]);
+        $row = $statement->fetch(PDO::FETCH_ASSOC);
+        return new WatchHistoryMediaSummary(
+            (int) ($row['total'] ?? 0),
+            is_string($row['last_watched_on'] ?? null) ? $row['last_watched_on'] : null,
+        );
     }
 
     public function countMissingDuration(): int

@@ -19,6 +19,8 @@ use App\Integrations\Tmdb\TmdbMediaId;
 use App\Integrations\Tmdb\TmdbSeasonNumber;
 use App\Media\UserMediaStore;
 use App\Media\UserSeriesProgressStore;
+use App\Media\MediaReleasePolicy;
+use App\Media\MediaReleaseState;
 use App\History\WatchHistoryRequestKey;
 use App\Schedule\ScheduleStore;
 
@@ -33,6 +35,7 @@ final class SeriesSeasonController
         private readonly UserMediaStore $userMedia,
         private readonly UserSeriesProgressStore $progress,
         private readonly ?ScheduleStore $schedule = null,
+        private readonly ?MediaReleasePolicy $releasePolicy = null,
     ) {
     }
 
@@ -105,16 +108,19 @@ final class SeriesSeasonController
         $nextEpisode = null;
         $today = date('Y-m-d');
         $episodeHistoryKeys = [];
+        $episodeAvailability = [];
+        $releasePolicy = $this->releasePolicy ?? new MediaReleasePolicy();
 
         foreach ($details->episodes as $episode) {
-            if ($userId !== null) {
+            $releaseState = $releasePolicy->episode($episode);
+            $episodeAvailability[$episode->episodeNumber] = $releaseState->value;
+            if ($userId !== null && $releaseState === MediaReleaseState::Released) {
                 $episodeHistoryKeys[$episode->episodeNumber] = WatchHistoryRequestKey::generate();
             }
             if (
                 $nextEpisode === null
                 && !in_array($episode->episodeNumber, $watched, true)
-                && $episode->airDate !== null
-                && $episode->airDate <= $today
+                && $releaseState === MediaReleaseState::Released
             ) {
                 $nextEpisode = $episode->episodeNumber;
             }
@@ -136,6 +142,8 @@ final class SeriesSeasonController
             'episodeHistoryKeys' => $episodeHistoryKeys,
             'episodeSchedules' => $episodeSchedules,
             'episodeStillUrls' => $episodeStillUrls,
+            'episodeAvailability' => $episodeAvailability,
+            'partialCacheable' => false,
         ]));
     }
 
@@ -205,13 +213,20 @@ final class SeriesSeasonController
                 return Response::redirect($this->seasonPath($seriesId, $seasonNumber), 303);
             }
 
-            $episodeExists = array_filter(
-                $details->episodes,
-                static fn ($episode): bool => $episode->episodeNumber === $episodeNumber,
-            ) !== [];
+            $episode = null;
+            foreach ($details->episodes as $candidate) {
+                if ($candidate->episodeNumber === $episodeNumber) {
+                    $episode = $candidate;
+                    break;
+                }
+            }
 
-            if (!$episodeExists) {
+            if ($episode === null) {
                 return Response::html('Episódio não encontrado.', 404);
+            }
+            if (($this->releasePolicy ?? new MediaReleasePolicy())->episode($episode) !== MediaReleaseState::Released) {
+                $this->session->flash('error', 'O progresso fica disponível após a exibição confirmada.');
+                return Response::redirect($this->seasonPath($seriesId, $seasonNumber), 303);
             }
 
             $this->progress->markWatched(
@@ -274,15 +289,24 @@ final class SeriesSeasonController
                 return Response::redirect($this->seasonPath($seriesId, $seasonNumber), 303);
             }
 
+            $releasePolicy = $this->releasePolicy ?? new MediaReleasePolicy();
+            $releasedEpisodes = array_values(array_map(
+                static fn ($episode): int => $episode->episodeNumber,
+                array_filter(
+                    $details->episodes,
+                    static fn ($episode): bool => $releasePolicy->episode($episode) === MediaReleaseState::Released,
+                ),
+            ));
+            if ($releasedEpisodes === []) {
+                $this->session->flash('error', 'Nenhum episódio desta temporada foi exibido com data confirmada.');
+                return Response::redirect($this->seasonPath($seriesId, $seasonNumber), 303);
+            }
             $this->progress->markSeasonWatched(
                 $userId,
                 'tmdb',
                 $seriesId,
                 $seasonNumber,
-                array_map(
-                    static fn ($episode): int => $episode->episodeNumber,
-                    $details->episodes,
-                ),
+                $releasedEpisodes,
             );
             $message = 'Temporada marcada como assistida.';
         } else {
@@ -308,6 +332,7 @@ final class SeriesSeasonController
             'currentRoute' => 'search',
             'auth' => $this->auth,
             'csrf' => $this->csrf,
+            'partialCacheable' => false,
         ]), $status);
     }
 }

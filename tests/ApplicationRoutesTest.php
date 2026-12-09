@@ -429,6 +429,8 @@ final class ApplicationRoutesTest extends TestCase
                 public function findForUser(int$userId,string$source,string$mediaType,int$sourceId):?\App\Preferences\UserMediaPreference{return null;}
                 public function create(int$userId,\App\Preferences\UserMediaPreferenceDraft$draft):bool{return true;}
                 public function update(int$userId,string$source,string$mediaType,int$sourceId,bool$favorite,?int$rating):bool{return false;}
+                public function setFavorite(int$userId,string$source,string$mediaType,int$sourceId,bool$favorite):bool{return false;}
+                public function setRating(int$userId,string$source,string$mediaType,int$sourceId,?int$rating):bool{return false;}
                 public function delete(int$userId,string$source,string$mediaType,int$sourceId):bool{return false;}
                 public function paginateFavorites(int$userId,?string$mediaType,bool$animeOnly,int$page,int$perPage):\App\Preferences\UserMediaPreferencePage{return new \App\Preferences\UserMediaPreferencePage([],0,$page,$perPage);}
                 public function paginateRated(int$userId,?string$mediaType,bool$animeOnly,int$page,int$perPage):\App\Preferences\UserMediaPreferencePage{return new \App\Preferences\UserMediaPreferencePage([],0,$page,$perPage);}
@@ -454,6 +456,7 @@ final class ApplicationRoutesTest extends TestCase
                 public function delete(int $userId, int $id): bool { return false; }
                 public function paginateForUser(int $userId, ?string $entryType, int $page, int $perPage, bool $animeOnly = false): \App\History\WatchHistoryPage { return new \App\History\WatchHistoryPage([], 0, $page, $perPage); }
                 public function countForUser(int $userId): int { return 0; }
+                public function movieSummaryForUser(int$userId,string$source,int$sourceId):\App\History\WatchHistoryMediaSummary{return new \App\History\WatchHistoryMediaSummary(0,null);}
             },
             'user_schedule' => new class implements \App\Schedule\ScheduleStore {
                 public function findForUserIdentity(int $userId,string $source,string $entryType,int $sourceId,int $seasonNumber=0,int $episodeNumber=0):?\App\Schedule\ScheduleEntry{return null;}

@@ -13,8 +13,11 @@ use App\Core\View;
 use App\Integrations\Tmdb\TmdbAnimeClassifier;
 use App\Integrations\Tmdb\TmdbCatalog;
 use App\Integrations\Tmdb\TmdbException;
+use App\Integrations\Tmdb\TmdbMediaDetails;
 use App\Integrations\Tmdb\TmdbMediaId;
 use App\Media\TmdbSnapshotImageService;
+use App\Media\MediaReleasePolicy;
+use App\Media\MediaReleaseState;
 use App\Personal\PersonalEmptyDiscoveryService;
 use App\Preferences\PersonalRating;
 use App\Preferences\UserMediaPreferenceDraft;
@@ -35,6 +38,7 @@ final class UserMediaPreferenceController
         ?TmdbAnimeClassifier $animeClassifier = null,
         ?TmdbSnapshotImageService $images = null,
         private readonly ?PersonalEmptyDiscoveryService $emptyDiscovery = null,
+        private readonly ?MediaReleasePolicy $releasePolicy = null,
     ) {
         $this->animeClassifier = $animeClassifier ?? new TmdbAnimeClassifier();
         $this->images = $images ?? new TmdbSnapshotImageService($tmdb);
@@ -61,6 +65,72 @@ final class UserMediaPreferenceController
         }
         $favorite = $request->input('favorite') === '1';
         $existing = $this->preferences->findForUser($userId, 'tmdb', $mediaType, $id);
+        $intent = $request->input('intent');
+
+        if ($intent === 'favorite') {
+            $rawFavorite = $request->input('favorite');
+            if (!in_array($rawFavorite, ['0', '1'], true)) {
+                return Response::html('Estado de favorito inválido.', 422);
+            }
+            $favorite = $rawFavorite === '1';
+            if ($existing !== null) {
+                $this->preferences->setFavorite($userId, 'tmdb', $mediaType, $id, $favorite);
+            } elseif ($favorite) {
+                $details = $this->details($mediaType, $id);
+                if (!$details instanceof TmdbMediaDetails) {
+                    return $this->preferenceFailure($mediaType, $id);
+                }
+                if ($details->adult === true) {
+                    return Response::html('Título não encontrado.', 404);
+                }
+                $draft = UserMediaPreferenceDraft::fromDetails($details, $this->animeClassifier->details($details), true, null);
+                if (!$this->preferences->create($userId, $draft)) {
+                    $this->preferences->setFavorite($userId, 'tmdb', $mediaType, $id, true);
+                }
+            }
+            $this->session->flash('success', $favorite ? 'Adicionado aos favoritos.' : 'Removido dos favoritos.');
+            return Response::redirect($this->detailsPath($mediaType, $id), 303);
+        }
+
+        if ($intent === 'rating') {
+            $details = null;
+            if ($rating !== null) {
+                $details = $this->details($mediaType, $id);
+                if (!$details instanceof TmdbMediaDetails) {
+                    return $this->preferenceFailure($mediaType, $id);
+                }
+                if ($details->adult === true) {
+                    return Response::html('Título não encontrado.', 404);
+                }
+                if (($this->releasePolicy ?? new MediaReleasePolicy())->details($details) !== MediaReleaseState::Released) {
+                    return $this->ratingUnavailable($mediaType, $id);
+                }
+            }
+            if ($existing !== null) {
+                $this->preferences->setRating($userId, 'tmdb', $mediaType, $id, $rating);
+            } elseif ($rating !== null) {
+                $draft = UserMediaPreferenceDraft::fromDetails($details, $this->animeClassifier->details($details), false, $rating);
+                if (!$this->preferences->create($userId, $draft)) {
+                    $this->preferences->setRating($userId, 'tmdb', $mediaType, $id, $rating);
+                }
+            }
+            $this->session->flash('success', $rating === null ? 'Avaliação removida.' : 'Avaliação salva.');
+            return Response::redirect($this->detailsPath($mediaType, $id), 303);
+        }
+
+        $ratingDetails = null;
+        if ($rating !== null) {
+            $ratingDetails = $this->details($mediaType, $id);
+            if (!$ratingDetails instanceof TmdbMediaDetails) {
+                return $this->preferenceFailure($mediaType, $id);
+            }
+            if ($ratingDetails->adult === true) {
+                return Response::html('Título não encontrado.', 404);
+            }
+            if (($this->releasePolicy ?? new MediaReleasePolicy())->details($ratingDetails) !== MediaReleaseState::Released) {
+                return $this->ratingUnavailable($mediaType, $id);
+            }
+        }
 
         if (!$favorite && $rating === null) {
             if ($existing !== null) {
@@ -76,11 +146,9 @@ final class UserMediaPreferenceController
             return Response::redirect($this->detailsPath($mediaType, $id), 303);
         }
 
-        try {
-            $details = $mediaType === 'movie' ? $this->tmdb->movieDetails($id) : $this->tmdb->seriesDetails($id);
-        } catch (TmdbException) {
-            $this->session->flash('error', 'Não foi possível salvar suas preferências agora. Tente novamente mais tarde.');
-            return Response::redirect($this->detailsPath($mediaType, $id), 303);
+        $details = $ratingDetails ?? $this->details($mediaType, $id);
+        if (!$details instanceof TmdbMediaDetails) {
+            return $this->preferenceFailure($mediaType, $id);
         }
         if ($details->adult === true) {
             return Response::html('Título não encontrado.', 404);
@@ -161,5 +229,27 @@ final class UserMediaPreferenceController
     private function detailsPath(string $mediaType, int $id): string
     {
         return ($mediaType === 'movie' ? '/filmes/' : '/series/') . $id;
+    }
+
+    private function details(string $mediaType, int $id): ?TmdbMediaDetails
+    {
+        try {
+            $details = $mediaType === 'movie' ? $this->tmdb->movieDetails($id) : $this->tmdb->seriesDetails($id);
+            return $details;
+        } catch (TmdbException) {
+            return null;
+        }
+    }
+
+    private function preferenceFailure(string $mediaType, int $id): Response
+    {
+        $this->session->flash('error', 'Não foi possível salvar suas preferências agora. Tente novamente mais tarde.');
+        return Response::redirect($this->detailsPath($mediaType, $id), 303);
+    }
+
+    private function ratingUnavailable(string $mediaType, int $id): Response
+    {
+        $this->session->flash('error', 'A avaliação fica disponível após a estreia confirmada.');
+        return Response::redirect($this->detailsPath($mediaType, $id), 303);
     }
 }

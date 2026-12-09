@@ -94,6 +94,7 @@ final class HomeHistoryStoreFake implements WatchHistoryStore
         return new WatchHistoryPage([], 0, $page, $perPage);
     }
     public function countForUser(int $userId): int { return 0; }
+    public function movieSummaryForUser(int $userId,string $source,int $sourceId): \App\History\WatchHistoryMediaSummary { return new \App\History\WatchHistoryMediaSummary(0,null); }
 }
 
 final class HomePersonalCatalogFake implements TmdbCatalog

@@ -50,6 +50,7 @@ $seasonPath = '/series/' . $details->seriesSourceId . '/temporadas/' . $details-
                 $isWatched = in_array($episode->episodeNumber, $watched, true);
                 $episodeSchedule = $episodeSchedules[$episode->episodeNumber] ?? null;
                 $episodePath = $seasonPath . '/episodios/' . $episode->episodeNumber;
+                $availability = $episodeAvailability[$episode->episodeNumber] ?? 'unknown';
             ?>
                 <li class="episode-card<?= $nextEpisode === $episode->episodeNumber ? ' is-next' : '' ?><?= $isWatched ? ' is-watched' : '' ?>">
                     <div class="episode-card__still">
@@ -64,11 +65,13 @@ $seasonPath = '/series/' . $details->seriesSourceId . '/temporadas/' . $details-
                         <p class="episode-card__meta"><?php if ($episode->airDate !== null): ?><span><?= e((new DateTimeImmutable($episode->airDate))->format('d/m/Y')) ?></span><?php endif; ?><?php if ($episode->runtime !== null): ?><span><?= e((string) $episode->runtime) ?> min</span><?php endif; ?></p>
                     </div>
                     <?php if ($auth->check()): ?>
+                        <div class="episode-card__quick-action">
+                            <?php if ($canTrack && ($availability === 'released' || $isWatched)): ?><form method="post" action="<?= e($episodePath . '/' . ($isWatched ? 'desmarcar' : 'assistido')) ?>"><?= $csrf->field() ?><button class="button <?= $isWatched ? 'button--ghost' : 'button--primary' ?>" type="submit"><svg aria-hidden="true"><use href="#icon-check"/></svg><?= $isWatched ? 'Desmarcar' : 'Marcar assistido' ?></button></form><?php elseif ($availability !== 'released'): ?><span class="episode-card__unavailable"><?= $availability === 'upcoming' ? 'Disponível após a exibição' : 'Exibição não confirmada' ?></span><?php endif; ?>
+                        </div>
                         <details class="episode-actions">
-                            <summary>Ações <span aria-hidden="true">＋</span></summary>
+                            <summary>Mais ações <svg aria-hidden="true"><use href="#icon-more"/></svg></summary>
                             <div class="episode-actions__panel">
-                                <?php if ($canTrack): ?><form method="post" action="<?= e($episodePath . '/' . ($isWatched ? 'desmarcar' : 'assistido')) ?>"><?= $csrf->field() ?><button class="button button--ghost" type="submit"><?= $isWatched ? 'Desmarcar assistido' : 'Marcar como assistido' ?></button></form><?php endif; ?>
-                                <form class="episode-history-form" method="post" action="<?= e($episodePath . '/historico') ?>"><?= $csrf->field() ?><input type="hidden" name="request_key" value="<?= e($episodeHistoryKeys[$episode->episodeNumber]) ?>"><label for="history-episode-<?= e((string) $episode->episodeNumber) ?>">Histórico</label><input id="history-episode-<?= e((string) $episode->episodeNumber) ?>" type="date" name="watched_on" value="<?= e($today) ?>" max="<?= e($today) ?>" required><button class="button button--ghost" type="submit">Registrar visualização</button></form>
+                                <?php if ($availability === 'released' && isset($episodeHistoryKeys[$episode->episodeNumber])): ?><form class="episode-history-form" method="post" action="<?= e($episodePath . '/historico') ?>"><?= $csrf->field() ?><input type="hidden" name="request_key" value="<?= e($episodeHistoryKeys[$episode->episodeNumber]) ?>"><label for="history-episode-<?= e((string) $episode->episodeNumber) ?>">Histórico</label><input id="history-episode-<?= e((string) $episode->episodeNumber) ?>" type="date" name="watched_on" value="<?= e($today) ?>" min="<?= e($episode->airDate ?? '') ?>" max="<?= e($today) ?>" required><button class="button button--ghost" type="submit">Registrar visualização</button></form><?php endif; ?>
                                 <form class="episode-schedule-form" method="post" action="<?= e($episodePath . '/agenda') ?>"><?= $csrf->field() ?><label for="schedule-episode-<?= e((string) $episode->episodeNumber) ?>">Agenda<?= $episodeSchedule === null ? '' : ' · ' . e((new DateTimeImmutable($episodeSchedule->scheduledOn))->format('d/m/Y')) ?></label><input id="schedule-episode-<?= e((string) $episode->episodeNumber) ?>" type="date" name="scheduled_on" value="<?= e($episodeSchedule?->scheduledOn ?? $today) ?>" min="<?= e($today) ?>" required><button class="button button--ghost" type="submit"><?= $episodeSchedule === null ? 'Agendar episódio' : 'Reagendar' ?></button></form>
                                 <?php if ($episodeSchedule !== null): ?><form method="post" action="/agenda/<?= e((string) $episodeSchedule->id) ?>/remover"><?= $csrf->field() ?><button class="button button--ghost" type="submit">Remover da Agenda</button></form><?php endif; ?>
                             </div>

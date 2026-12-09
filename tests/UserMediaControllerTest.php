@@ -70,14 +70,13 @@ final class UserMediaControllerTest extends TestCase
         self::assertTrue($store->lastAnimeOnly);self::assertSame([], $catalog->calls);
     }
 
-    public function testExistingStatusUpdateDoesNotCallTmdbOrChangeSnapshot(): void
+    public function testExistingReleasedStatusUpdateValidatesTmdbWithoutChangingSnapshot(): void
     {
         [$controller, $store, $catalog, $csrf] = $this->fixture();
         $store->existing = $this->item(status: 'planned');
-        $catalog->failIfCalled = true;
         $controller->save(new Request(parsedBody: ['_token' => $csrf->token(), 'status' => 'watching']), '603', 'movie');
 
-        self::assertSame([], $catalog->calls);
+        self::assertSame([['movie', 603]], $catalog->calls);
         self::assertSame('watching', $store->updatedStatus);
         self::assertSame('Matrix', $store->existing->title);
         self::assertNull($store->created);
@@ -91,6 +90,22 @@ final class UserMediaControllerTest extends TestCase
 
         self::assertSame([['movie', 603]], $catalog->calls);
         self::assertSame('paused', $store->updatedStatus);
+    }
+
+    public function testFutureTitleAllowsPlannedButBlocksWatchImplyingStatus(): void
+    {
+        [$controller, $store, $catalog, $csrf] = $this->fixture();
+        $catalog->details = $this->details(releaseDate: '2999-01-01');
+        $planned = $controller->save(new Request(parsedBody: ['_token' => $csrf->token(), 'status' => 'planned']), '603', 'movie');
+        self::assertSame(303, $planned->status());
+        self::assertSame('planned', $store->createdStatus);
+
+        $store->created = null;
+        $store->existing = $this->item(status: 'planned');
+        $store->updatedStatus = null;
+        $blocked = $controller->save(new Request(parsedBody: ['_token' => $csrf->token(), 'status' => 'watching']), '603', 'movie');
+        self::assertSame(303, $blocked->status());
+        self::assertNull($store->updatedStatus);
     }
 
     public function testRemovalDoesNotCallTmdb(): void
@@ -144,9 +159,9 @@ final class UserMediaControllerTest extends TestCase
         return [new UserMediaController(new View(dirname(__DIR__) . '/resources/views'), $auth, $csrf, $session, $store, $catalog), $store, $catalog, $csrf];
     }
 
-    private function details(bool $adult = false, array $genres = [], ?string $language = 'en'): TmdbMediaDetails
+    private function details(bool $adult = false, array $genres = [], ?string $language = 'en', ?string $releaseDate = '1999-03-31'): TmdbMediaDetails
     {
-        return new TmdbMediaDetails('tmdb', 'movie', 603, 'Matrix', 'The Matrix', null, 'Overview', '1999-03-31', 1999, '/matrix.jpg', '/backdrop.jpg', $genres, 8.2, 10, null, $language, $adult, null, 136, null, null, null, null);
+        return new TmdbMediaDetails('tmdb', 'movie', 603, 'Matrix', 'The Matrix', null, 'Overview', $releaseDate, $releaseDate === null ? null : (int) substr($releaseDate, 0, 4), '/matrix.jpg', '/backdrop.jpg', $genres, 8.2, 10, null, $language, $adult, null, 136, null, null, null, null);
     }
 
     private function item(string $title = 'Matrix', string $status = 'planned'): UserMediaItem

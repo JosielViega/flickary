@@ -12,6 +12,10 @@ interface UserMediaPreferenceStore
 
     public function update(int $userId, string $source, string $mediaType, int $sourceId, bool $favorite, ?int $rating): bool;
 
+    public function setFavorite(int $userId, string $source, string $mediaType, int $sourceId, bool $favorite): bool;
+
+    public function setRating(int $userId, string $source, string $mediaType, int $sourceId, ?int $rating): bool;
+
     public function delete(int $userId, string $source, string $mediaType, int $sourceId): bool;
 
     public function paginateFavorites(int $userId, ?string $mediaType, bool $animeOnly, int $page, int $perPage): UserMediaPreferencePage;

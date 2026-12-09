@@ -56,6 +56,7 @@ use App\Discovery\MediaCompanionShelfService;
 use App\Home\HomeEditorialService;
 use App\Home\HomePersonalService;
 use App\Media\TmdbSnapshotImageService;
+use App\Media\MediaReleasePolicy;
 use App\Personal\PersonalEmptyDiscoveryService;
 use App\Navigation\PartialNavigationRequest;
 use Dotenv\Dotenv;
@@ -137,7 +138,8 @@ $tmdb = new TmdbClient(
     maxResponseBytes: $tmdbConfig['max_response_bytes'],
     cache: $tmdbCache,
 );
-$contentDiscovery = new ContentDiscoveryService($tmdb, $tmdb);
+$mediaReleasePolicy = new MediaReleasePolicy();
+$contentDiscovery = new ContentDiscoveryService($tmdb, $tmdb, releasePolicy: $mediaReleasePolicy);
 $mediaCompanions = new MediaCompanionShelfService($tmdb, $tmdb);
 $snapshotImages = new TmdbSnapshotImageService($tmdb);
 $profilePresentation = new \App\Profiles\ProfilePresentationService($publicProfiles, $snapshotImages);
@@ -177,6 +179,7 @@ return [
     'home_editorial' => $homeEditorial,
     'home_personal' => $homePersonal,
     'snapshot_images' => $snapshotImages,
+    'media_release_policy' => $mediaReleasePolicy,
     'profile_presentation' => $profilePresentation,
     'personal_empty_discovery' => $personalEmptyDiscovery,
     'username_policy' => new UsernamePolicy(),

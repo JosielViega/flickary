@@ -11,6 +11,8 @@ use App\Integrations\Tmdb\TmdbException;
 use App\Integrations\Tmdb\TmdbImageSizeSelector;
 use App\Integrations\Tmdb\TmdbImageUrlBuilder;
 use App\Integrations\Tmdb\TmdbMedia;
+use App\Media\MediaReleasePolicy;
+use App\Media\MediaReleaseState;
 use Closure;
 
 final class ContentDiscoveryService
@@ -18,14 +20,17 @@ final class ContentDiscoveryService
     public const FILTERS = ['todos', 'filmes', 'series', 'anime'];
     private const SHELF_LIMIT = 12;
     private readonly Closure $now;
+    private readonly MediaReleasePolicy $releasePolicy;
 
     public function __construct(
         private readonly TmdbDiscoveryCatalog $discovery,
         private readonly TmdbCatalog $catalog,
         private readonly TmdbAnimeClassifier $anime = new TmdbAnimeClassifier(),
         ?Closure $now = null,
+        ?MediaReleasePolicy $releasePolicy = null,
     ) {
         $this->now = $now ?? static fn (): \DateTimeImmutable => new \DateTimeImmutable('now');
+        $this->releasePolicy = $releasePolicy ?? new MediaReleasePolicy($this->now);
     }
 
     public function page(string $filter): DiscoveryPage
@@ -50,7 +55,7 @@ final class ContentDiscoveryService
             $this->shelf('popular','Populares','Filmes e séries populares, combinados sem misturar seus rankings.',fn (): array => $this->interleave($this->discovery->popularMovies()['results'],$this->discovery->popularSeries()['results'])),
             $this->shelf('best-year','Melhores de ' . $year,'Títulos bem avaliados no TMDB com volume mínimo de votos.',fn (): array => $this->interleave($this->discovery->bestMoviesOfYear($year)['results'],$this->discovery->bestSeriesOfYear($year)['results'])),
             $this->shelf('anime-highlight','Animes em destaque','Séries e filmes de animação em idioma original japonês.',fn (): array => $this->interleave($this->catalog->discoverAnimeSeries()['results'],$this->catalog->discoverAnimeMovies()['results']),true,'/anime','Explorar todo o catálogo Anime'),
-            $this->shelf('upcoming','Em breve','Próximos lançamentos de cinema previstos para o Brasil.',fn (): array => $this->discovery->upcomingMovies()['results']),
+            $this->upcomingShelf('upcoming','Em breve','Próximos lançamentos de cinema previstos para o Brasil.'),
         ];
     }
 
@@ -63,7 +68,7 @@ final class ContentDiscoveryService
             $this->shelf('movie-popular','Filmes populares',null,fn (): array => $this->discovery->popularMovies()['results']),
             $this->shelf('movie-best-year','Melhores filmes de ' . $year,'Bem avaliados no TMDB com pelo menos 100 votos.',fn (): array => $this->discovery->bestMoviesOfYear($year)['results']),
             $this->shelf('movie-top-rated','Mais bem avaliados',null,fn (): array => $this->discovery->topRatedMovies()['results']),
-            $this->shelf('movie-upcoming','Em breve','Próximos lançamentos previstos para o Brasil.',fn (): array => $this->discovery->upcomingMovies()['results']),
+            $this->upcomingShelf('movie-upcoming','Em breve','Próximos lançamentos previstos para o Brasil.'),
         ];
     }
 
@@ -98,6 +103,38 @@ final class ContentDiscoveryService
         } catch (TmdbException $exception) {
             return new DiscoveryShelf($key,$title,$subtitle,[],$exception->category,$ctaUrl,$ctaLabel);
         }
+    }
+
+    private function upcomingShelf(string $key, string $title, ?string $subtitle): DiscoveryShelf
+    {
+        try {
+            return new DiscoveryShelf($key, $title, $subtitle, $this->curateUpcoming($this->discovery->upcomingMovies()['results']));
+        } catch (TmdbException $exception) {
+            return new DiscoveryShelf($key, $title, $subtitle, [], $exception->category);
+        }
+    }
+
+    /** @param list<TmdbMedia> $items @return list<TmdbMedia> */
+    private function curateUpcoming(array $items): array
+    {
+        $eligible = [];
+        $seen = [];
+        foreach ($items as $media) {
+            if (!$media instanceof TmdbMedia || $media->mediaType !== 'movie' || $media->adult === true
+                || $this->releasePolicy->media($media) !== MediaReleaseState::Upcoming) {
+                continue;
+            }
+            $key = $media->mediaType . ':' . $media->sourceId;
+            if (isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            $eligible[] = $media;
+        }
+        usort($eligible, static fn (TmdbMedia $left, TmdbMedia $right): int =>
+            strcmp((string) $left->releaseDate, (string) $right->releaseDate)
+            ?: $left->sourceId <=> $right->sourceId);
+        return array_slice($eligible, 0, self::SHELF_LIMIT);
     }
 
     /** @param list<TmdbMedia> $items @return list<TmdbMedia> */
